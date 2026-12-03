@@ -37,6 +37,15 @@
   把后面所有句子的 alpha 覆盖掉（表现为"只有第一句歌词"）。逐句显式写 3 段事件。
 - `speedEvents` 不吃 `easingType`；`bpmfactor` 是 BPM **除以**它，不是乘。
 
+### 新拆解：《雾里》→ [`17-case-wuli.md`](04-reference/17-case-wuli.md)
+
+- **`speed=0` 的假 note 画物体**：337 个假音符全部 speed 0，挂在 `alpha=0` 的线上随线转
+- line 91：65 颗同点假 note + 线 3 秒转 **3600°** = 光环；line 55：青色细竖线 `moveY ±600` = 水流
+- 175 条线同屏只露 14–19 条（用 alpha 排队）
+- shader 的正确用法：`glitch` 绑定 line 91、**power 0.01**、只 1–2 拍 → 质感而非糊
+- 结尾用"亮度呼吸"（暗→亮→暗）收束，不做整体下坠
+- 已把"点阵三排布 + 四条护栏"写进 [`11-note-and-line-choreography.md`](04-reference/11-note-and-line-choreography.md) §5.4
+
 ### 新拆解：《消散的味道》→ [`16-case-xiaosan.md`](04-reference/16-case-xiaosan.md) + 新方法 [`07-narrative.md`](03-workflow/07-narrative.md)
 
 - 180 条线 / 50 条承载 / 假音符 759（59%）/ **0 shader**——叙事不靠特效，靠贴图与颜色
