@@ -288,6 +288,10 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 **歌词向流行曲的完整实战**（文件体检 / BPM 记法双证据 / 静音尾巴 / 12 线母题复用 / 密度配方）：
 [`docs/04-reference/14-case-lyrics-pop.md`](docs/04-reference/14-case-lyrics-pop.md)
 
+**叙事型谱面**（分镜表 → 音乐结构背书 → 会变的物体 → 留白当高潮）：
+[`docs/03-workflow/07-narrative.md`](docs/03-workflow/07-narrative.md)
+· 实例：[`16-case-xiaosan.md`](docs/04-reference/16-case-xiaosan.md)（《消散的味道》：180 线 / 0 shader / 30 秒 12 颗音符）
+
 **真机验证**（Phira 下载 / Xvfb / 谱面目录 / 黑屏坑）：
 [`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)
 
