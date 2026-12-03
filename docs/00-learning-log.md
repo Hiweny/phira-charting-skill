@@ -37,6 +37,20 @@
   把后面所有句子的 alpha 覆盖掉（表现为"只有第一句歌词"）。逐句显式写 3 段事件。
 - `speedEvents` 不吃 `easingType`；`bpmfactor` 是 BPM **除以**它，不是乘。
 
+### 新拆解：lovely → [`18-case-lovely.md`](04-reference/18-case-lovely.md)
+
+- **175 线全 line.png、0 贴图**，美术全靠 shader：`grayscale`（两段情绪下沉）+ `fog.glsl` 双层叠 + `flare.glsl` 三段接力
+- **720 个 Drag 全部 0 长度**——"宽容的点"，铺点阵不增加手速
+- `speedEvents 99999 → -2 → 1 → 10`：冻结时间再释放（144–165 s）
+- 音符最少的段落配最灰的画面（密度与 shader 错位）
+
+### 新拆解：In the Rain → [`19-case-rain.md`](04-reference/19-case-rain.md)
+
+- **自写 `rain_pr.glsl`**：`mod(seed - time*2000, screenY)` 无限下雨，density 只要 10
+- 环境层用 shader 而非线：`global: true` + 长事件，成本几十个事件
+- `unlockVideo` 28.7 s / 720p / 1 MB，只做入场
+- 35 条线撑 108 s——**低难度谱不需要堆线**
+
 ### 新拆解：《雾里》→ [`17-case-wuli.md`](04-reference/17-case-wuli.md)
 
 - **`speed=0` 的假 note 画物体**：337 个假音符全部 speed 0，挂在 `alpha=0` 的线上随线转
