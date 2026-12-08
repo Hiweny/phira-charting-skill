@@ -294,6 +294,7 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 · 氛围流实例：[`17-case-wuli.md`](docs/04-reference/17-case-wuli.md)（《雾里》：**用 `speed=0` 的假 note 画光环/水流**）
 · 零贴图 + shader 美术：[`18-case-lovely.md`](docs/04-reference/18-case-lovely.md)（grayscale/fog/flare 时间轴、0 长 Drag）
 · 程序化环境层：[`19-case-rain.md`](docs/04-reference/19-case-rain.md)（**自写 GLSL 雨** + unlock 视频）
+· 中国风抒情全流程：[`20-case-qiuhua.md`](docs/04-reference/20-case-qiuhua.md)（16k 转码件 / 每小节低频扫段落 / grayscale 上色 / **BPM 决定 NPS 上限，别虚标难度**）
 
 **真机验证**（Phira 下载 / Xvfb / 谱面目录 / 黑屏坑）：
 [`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)
