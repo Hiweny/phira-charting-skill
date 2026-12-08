@@ -816,6 +816,26 @@ def semantic_warnings(stats: Dict[str, Any]) -> None:
             WARNINGS.append("没有任何线的事件数 ≥100，判定线表演可能过于死板")
 
 
+def check_note_fall_speed(chart: dict) -> None:
+    """承载真音符的线必须有 speedEvents。
+
+    prpr 对空 speedEvents 的线按默认值解析（≈1.0），音符几乎不下落、
+    全部黏在判定线上 → 真机表现为「整首歌一个 note 都看不见」。
+    这是致命错误，不是风格问题。
+    """
+    for i, ln in enumerate(chart.get("judgeLineList") or []):
+        layers = ln.get("eventLayers") or []
+        speed_n = 0
+        for layer in layers:
+            speed_n += len(layer.get("speedEvents") or [])
+        has_real = any(not n.get("isFake") for n in (ln.get("notes") or []))
+        if has_real and speed_n == 0:
+            ERRORS.append(
+                "line[%d] %r 有真音符但 speedEvents 为空 —— "
+                "音符不会下落，整首歌看不到 note；请写 speed 8~12"
+                % (i, ln.get("Name")))
+
+
 # --------------------------------------------------------------------------
 # main
 # --------------------------------------------------------------------------
@@ -865,6 +885,7 @@ def main() -> int:
 
     check_info(info)
     stats = check_chart(chart)
+    check_note_fall_speed(chart)
     _deep_check_triples(chart, "chart")
     if extra:
         _deep_check_triples(extra, "extra")
