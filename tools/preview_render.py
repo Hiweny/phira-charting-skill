@@ -640,6 +640,11 @@ class SpeedField:
                              float(e.get("end", self.DEFAULT_RAW_SPEED))))
         segs.sort(key=lambda x: x[0])
         self.segs = [s for s in segs if s[1] > s[0]]
+        has_real = any(not n.get("isFake") for n in (line.get("notes") or []))
+        if has_real and not self.segs:
+            print("[WARN] 线 %r 有真音符但 speedEvents 为空，"
+                  "prpr 会按 0/1 解析 → 真机上音符不会下落（预览仍按默认 10 画）"
+                  % line.get("Name"))
         self.dt = 1.0 / 120.0
         self.h = [0.0]
         steps = int((self.end + 2.0) / self.dt) + 2
