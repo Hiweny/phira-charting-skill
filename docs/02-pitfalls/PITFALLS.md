@@ -333,6 +333,41 @@ useRpe170Speed: null / useAttachUiFix: true
 
 ---
 
+### P21 有音符、但 `speedEvents` 是空数组 —— **整首歌一个 note 都看不见**
+
+**症状**：导入成功、能玩，但屏幕上一个 note 都没有；只有个别 Hold 因为有时长，
+在判定线附近露出小长方形（玩家会说"开头那两个东西是两个小船？"）。
+
+**病因**：`eventLayers[0].speedEvents` 为空时，prpr 不会用 RPE 编辑器的默认 10，
+而是按缺省值（0 或 1）解析 → 音符几乎不下落，
+**全部黏在判定线上互相重叠成一个点**；Hold 因为 `endTime` 有长度，才显出形状。
+
+**为什么预览和校验都没抓到**：`preview_render.py` 的 `SpeedField.DEFAULT_RAW_SPEED = 10`
+是兜底——没有事件也按 10 画，所以预览一切正常。这是**预览器的盲区**。
+（已在预览器加了 WARN，在 `validate_chart.py` 加为 ERROR。）
+
+**修法**：
+1. 所有承载**真音符**的线，显式写流速，哪怕只有一个点：
+
+```python
+L0.speed(C([(0, 8.6), (37.25, 8.8, 4), (105.25, 9.6, 4), (365.25, 10.8, 4)]))
+```
+
+2. 常规 8~12；演出线没有音符也建议写 `speed(C([(0, 8.0)]))`，避免解析缺省；
+3. 交接前先扫一遍：
+
+```python
+for l in chart['judgeLineList']:
+    n = sum(len(x.get('speedEvents') or []) for x in l['eventLayers'])
+    real = any(not x['isFake'] for x in l['notes'])
+    if real and n == 0: print('致命：', l['Name'])
+```
+
+4. `chart_builder.to_dict()` 现在会自动补 `speed=10` 并打 WARN，但**别依赖兜底**——
+   兜底掩盖的设计意图（比如渐变加速）永远救不回来。
+
+---
+
 ## 二、能导入但"没法玩"的问题
 
 | 症状 | 病因 | 修法 |
