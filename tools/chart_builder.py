@@ -453,6 +453,17 @@ class Line:
 
     # ---- 输出 ----
     def to_dict(self) -> Dict[str, Any]:
+        # 兜底：线上一旦有真音符却没有 speedEvents，prpr 会按 speed≈1.0 解析，
+        # 音符几乎不落、全黏在判定线上（真机表现为「整首歌看不到 note」）。
+        speed_events = self._speed
+        if not speed_events and any(not n.get("isFake") for n in self.notes):
+            speed_events = [{
+                "startTime": [0, 0, 1], "endTime": [0, 0, 1],
+                "start": 10.0, "end": 10.0, "easingType": 1,
+                "easingLeft": 0.0, "easingRight": 1.0,
+                "bezier": 0, "bezierPoints": [0.0, 0.0, 0.0, 0.0], "linkgroup": 0,
+            }]
+            print("[WARN] 线 %r 有真音符但没有 speedEvents，已自动补 speed=10" % self.name)
         return {
             "Group": self.group,
             "Name": self.name,
@@ -464,7 +475,7 @@ class Line:
                 "moveXEvents": self._movex,
                 "moveYEvents": self._movey,
                 "rotateEvents": self._rotate,
-                "speedEvents": self._speed,
+                "speedEvents": speed_events,
             }],
             "extended": self.extended,
             "father": self.father,
