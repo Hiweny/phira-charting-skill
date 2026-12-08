@@ -30,7 +30,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 3. **你自己的审美判断**（只要你能说出理由）
 
 所以：允许超标、允许反套路、允许"手册没写过"的做法。
-**唯一不可协商的是格式硬规则（R1–R12）**——那是能不能导入的问题。
+**唯一不可协商的是格式硬规则（R1–R13）**——那是能不能导入的问题。
 
 ---
 
@@ -50,6 +50,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 | R10 | **所有 beat（含 `extended` 里手写的 `colorEvents`/`textEvents`）必须经 `bt()` 包装**。裸整数会报 `invalid type: integer N, expected tuple struct Triple`。 |
 | R11 | **改完必跑** `bash tools/selfcheck.sh <工程目录>`，通过才算完（`validate_chart.py` 已递归扫描所有 beat 字段）。 |
 | R12 | **承载真音符的线必须显式写 `speedEvents`（8~12）**。空数组会让音符不下落、整首歌一个 note 都看不见；`validate_chart.py` 已把它列为 error。 |
+| R13 | **交付前必须跑 `tools/sync_check.py`**：同步率 <40ms ≥70%、空白小节 ≥8%、双押正拍率 ≥55%。不过就是「打空气」，改线和特效都没用。 |
 
 完整踩坑表：[`docs/02-pitfalls/PITFALLS.md`](docs/02-pitfalls/PITFALLS.md)。
 
@@ -257,6 +258,7 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 | `tools/chart_stats.py` | 横向基准体检：RPE(JSON) + PEC；排除 `isFake`；`--timeline` 看时间分布 |
 | `tools/phira_community.py` | 社区谱面搜索 / 下载 / 批量取样 |
 | `tools/package_chart.sh` | 打包成可导入的 zip |
+| `tools/sync_check.py` | **采音同步率 / 密度曲线 / 强弱结构 / 排键网格 四维体检** |
 
 **技法与手感词典**（双压 / 轮指 / 纵连 / 阶梯 / 锁指交互 / 滑条带 / 反向音符 /
 音节驱动 / 歌词同步 / 判定线姿态 / 段落密度模板）：
@@ -289,6 +291,9 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 **歌词向流行曲的完整实战**（文件体检 / BPM 记法双证据 / 静音尾巴 / 12 线母题复用 / 密度配方）：
 [`docs/04-reference/14-case-lyrics-pop.md`](docs/04-reference/14-case-lyrics-pop.md)
 
+**采音与强弱结构**（同步率 / 密度曲线 / Pattern 库 / 20 格排键）：
+[`docs/03-workflow/08-groove-and-sync.md`](docs/03-workflow/08-groove-and-sync.md)
+
 **叙事型谱面**（分镜表 → 音乐结构背书 → 会变的物体 → 留白当高潮）：
 [`docs/03-workflow/07-narrative.md`](docs/03-workflow/07-narrative.md)
 · 实例：[`16-case-xiaosan.md`](docs/04-reference/16-case-xiaosan.md)（《消散的味道》：180 线 / 0 shader / 30 秒 12 颗音符）
@@ -296,6 +301,7 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 · 零贴图 + shader 美术：[`18-case-lovely.md`](docs/04-reference/18-case-lovely.md)（grayscale/fog/flare 时间轴、0 长 Drag）
 · 程序化环境层：[`19-case-rain.md`](docs/04-reference/19-case-rain.md)（**自写 GLSL 雨** + unlock 视频）
 · 中国风抒情全流程：[`20-case-qiuhua.md`](docs/04-reference/20-case-qiuhua.md)（16k 转码件 / 每小节低频扫段落 / grayscale 上色 / **BPM 决定 NPS 上限，别虚标难度**）
+· **手感教科书**：[`21-case-shijianjintou.md`](docs/04-reference/21-case-shijianjintou.md)（同步率 88% / 双押 80% 落正拍 / 34% 空白小节 / 20 格排键 / 线运动三尺度）
 
 **真机验证**（Phira 下载 / Xvfb / 谱面目录 / 黑屏坑）：
 [`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)
