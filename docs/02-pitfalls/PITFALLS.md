@@ -252,6 +252,87 @@ python3 tools/validate_chart.py <工程目录>
 
 ---
 
+### P17 Y 轴方向：**正值向上**（写反了表演线会跑到屏幕另一半）
+
+**症状**：想让"扇面"在上半屏，写了 `moveY: -250`，渲染出来却跑到了下方。
+
+**病因**：RPE / Phira 的判定线坐标是 **Y 向上为正**（与常见屏幕坐标相反）。
+`moveY: +250` 才是往上。
+
+**修法**：写表演位移前先用一帧验证方向——渲染 `--frame` 单帧，
+或者记住这条：**负 Y = 下，正 Y = 上**。
+`19-case-rain` 里的"瀑布"、`17-case-wuli` 的"沉底"都吃这个约定。
+
+---
+
+### P18 `preview_render.py` 不渲染 `isFake` 的 note
+
+**症状**：照着《雾里》做了"speed=0 假 note 光环"，预览里只看到一条线的颜色变了，
+点阵完全不见，以为技法失效。
+
+**病因**：预览器跳过 `isFake: 1` 的 note（它本来就不参与判定，也不画）。
+
+**修法**：
+1. 假 note 的效果**只能真机验证**，或读 chart.json 确认字段写对了；
+2. 想先在预览里看个大概，可以临时把 `isFake` 改 0 渲一帧，看完改回来
+   —— 但别用改过的文件打包；
+3. 别因为"预览看不到"就删掉技法，这是预览的盲区，不是谱的问题。
+
+---
+
+### P19 同一条线、同一时刻的重叠 note（`stream` 撞上装饰音）
+
+**症状**：`validate_chart.py` 报 `存在 N 个完全重叠的 note（同时间/同位置/同类型）`。
+本曲一次出现 12 个。
+
+**病因**：连续音函数 `stream(b0, b1, step=0.5)` 按 0.5 拍铺满，
+后面又写了"轮指"（`b0+20.5 + k*0.25`）或十六分 fill，
+两套网格在 `x.25 / x.75` 处撞车。**重叠只在"位置也相同"时才报**，
+所以偶尔漏检，真机上表现为"一个音符吃两次判定"或判定线抖动。
+
+**修法**：
+1. 装饰音要么**换一条线**（L1），要么**错开 0.25 拍**并确认不与下一格重合；
+2. 写完之后扫一遍：
+
+```python
+seen = {}
+for n in line['notes']:
+    k = (round(ft(n['startTime']), 3), n['positionX'], n['type'])
+    if k in seen: print('重叠', k)
+    seen[k] = 1
+```
+
+3. 段落交界最容易撞：前一段的 `stream` 结束时间要**卡死在段落拍号上**
+   （本曲 V2 末句 `stream(b0, b0+4)` 就是为了不越过 197.25）。
+
+---
+
+### P20 `info.yml` 是 27 个字段，且是 `chart` / `music` 不是 `song`
+
+**症状**：`package_chart.sh` 一口气报 13 个 `缺少必需字段`。
+
+**病因**：Phira 的 info.yml 比 RPE 版多一堆字段；`analyze/build` 时容易照抄
+旧模板只写 8 个键。
+
+**修法**：照 `examples/minimal/info.yml` 全量写：
+
+```yaml
+id / uploader / name / difficulty / level / charter / composer / illustrator
+chart: chart.json          # ← 谱面文件名（不是 song）
+format: null
+music: song.mp3            # ← 音频文件名
+illustration: illustration.jpg
+unlockVideo: null / previewStart: 0.0 / previewEnd: null
+aspectRatio: 1.7778 / backgroundDim: 0.55 / lineLength: 6.0
+offset: 0.0 / tip / tags[] / intro
+holdPartialCover / noteUniformScale / forceAspectRatio
+useRpe170Speed: null / useAttachUiFix: true
+```
+
+`useAttachUiFix: true` 影响 note 贴附位置，别省。
+
+---
+
 ## 二、能导入但"没法玩"的问题
 
 | 症状 | 病因 | 修法 |
