@@ -6,6 +6,22 @@
 
 ---
 
+## 两条路线（一套知识，两种下手方式）
+
+| | **A 代码层**（原有） | **B 本机编辑器**（新增） |
+|---|---|---|
+| 一句话 | Python 库直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上截图看 |
+| 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
+| 入口 | `tools/chart_builder.py` + `tools/selfcheck.sh` | `tools/rpen_bridge/rpen.mjs` + `mods/rpen-bridge` |
+| 文档 | `SKILL.md` 十阶段 + [`docs/03-workflow/`](docs/03-workflow) | [`docs/07-rpen-bridge/`](docs/07-rpen-bridge/00-overview.md) |
+
+**"量"用 A，"味"用 B，主力是混用**：A 铺骨架 → 存 `chart.json` → B 打开调味看画面 → 回 A 打包。
+两条线共用格式知识、踩坑表、审美契约与验收标准——所以是**一个技能的两个入口**，不是两个技能。
+
+> 接手仓库先看 [`AGENTS.md`](AGENTS.md)；找不到该读哪页就看 [`docs/00-map.md`](docs/00-map.md)。
+
+---
+
 ## 这是什么
 
 谱面不是"音符文件"，而是**随音乐播放的动态视觉作品**。
@@ -82,15 +98,18 @@ bash tools/package_chart.sh my-chart        # → my-chart.zip
 
 ```
 .
+├── AGENTS.md                     # 给接手的 Agent：本机环境 / 检查清单 / 改动纪律
 ├── SKILL.md                      # Agent 入口：身份 / 硬规则 / 十阶段流程 / 艺术原则
 ├── docs/
+│   ├── 00-map.md                 # ⭐ 文档地图："我要干 X → 读哪几页"
+│   ├── 00-learning-log.md        # 沉淀日志（只追加）
 │   ├── 01-format/                # 格式规范（工程结构 / info.yml / chart.json / extra.json / 时间系统）
 │   ├── 02-pitfalls/              # ⭐ 踩坑清单 + 导入前检查表
 │   ├── 03-workflow/              # 接单对稿 → 音乐歌词情感 → 难度比例 → 写谱 → 线编排 → 特效 → 审美契约
 │   ├── 04-reference/             # 精品谱拆解方法论 + 大师案例 + 社区取样 + note/线编排手册
 │   ├── 05-resources/             # 维基、官方文档、GitHub 生态、源码导览、曲源与皮肤
 │   ├── 06-qc/                    # 自检流程 + 视觉自检（离屏渲染）+ 真机验证
-│   └── 07-rpen-bridge/           # 本地 Agent 桥：真编辑器里的改—看—改循环
+│   └── 07-rpen-bridge/           # B 线：真编辑器里的改—看—改循环 / 原生命令 / 覆盖对照
 ├── mods/
 │   └── rpen-bridge/              # RPE Next 模组：把编辑器能力暴露给本地 agent
 ├── tools/

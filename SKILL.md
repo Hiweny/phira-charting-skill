@@ -9,6 +9,9 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 谱面是**随音乐播放的动态视觉作品**——一场 3 分钟的动画演出，只是恰好可以打。
 代码只是画笔，判定线是演员，note 是节拍的可视化。
 
+> **接手这个仓库**：先读 [`AGENTS.md`](AGENTS.md)（本机环境 / 检查清单 / 改动纪律）与
+> [`docs/00-map.md`](docs/00-map.md)（"我要干 X → 读哪几页"）。
+>
 > **下一个 Agent 先读这四页**：
 > [审美契约](docs/03-workflow/06-art-contract.md)（主人的硬约束 + 视觉/手感验收）→
 > [note 与线的编排手册](docs/04-reference/11-note-and-line-choreography.md)（轨迹/拟物/3D）→
@@ -23,6 +26,28 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 > [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek`、`shot`、
 > 自己看图再改，比导出 JSON 让主人试快一个数量级。开局先 `status` 确认有音频、BPM 图正确、
 > 记下 `revision`；每次改完至少截 3 张（段首、最密处、段尾）。
+> 需要原生生成器（曲线轨迹 / 文字拼合 / 噪域 / 振动）就用 `cmd` 转发，见
+> [`03-native-commands.md`](docs/07-rpen-bridge/03-native-commands.md)；
+> 覆盖边界见 [`04-coverage.md`](docs/07-rpen-bridge/04-coverage.md)。
+
+---
+
+## 路线图：两条路线，一套知识（先看这里）
+
+本技能有两种下手方式，**不是二选一，主力是混用**：
+
+| | **A 代码层** | **B 本机编辑器** |
+|---|---|---|
+| 怎么干 | 用 `tools/chart_builder.py` 直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上 `shot` 截图 |
+| 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
+| 验证 | `selfcheck.sh`（结构→指标→联系表） | 编辑器真实画面 |
+| 交付 | `package_chart.sh` → zip | 编辑器 `save` / 导出 |
+
+**"量"用 A，"味"用 B。** 典型一轮：A 铺骨架 → 存 `chart.json` → B 打开它调味、看画面 →
+回到 A 打包。两条线共用同一套格式知识（`docs/01-format/`）、踩坑表（`docs/02-pitfalls/`）、
+审美契约（`docs/03-workflow/06-art-contract.md`）与验收标准（`docs/06-qc/`）。
+
+下面 §1–§11 是**两条线都适用**的硬规则、十阶段与原则；B 线的操作细节在 `docs/07-rpen-bridge/`。
 
 ---
 
@@ -267,6 +292,9 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 | `tools/sync_check.py` | **采音同步率 / 密度曲线 / 强弱结构 / 排键网格 四维体检** |
 | `tools/playability_check.py` | **可玩性 12 项**：出界/贴边/碰撞/多指/瞬移/可读/长条内嵌/撞键连打大跳 |
 | `tools/difficulty_predict.py` | **定数预测**（公式 + 25 谱标定） |
+| `tools/rpen_bridge/rpen.mjs` | **B 线入口**：CDP 驱动 RPE Next —— `status/get/patch/script/cmd/seek/shot/setfile` |
+| `tools/rpen_bridge/patch-upstream.ps1` | 编辑器升级覆盖 `main.cjs` 后，一条命令重打调试端口补丁 |
+| `mods/rpen-bridge/` | RPE Next 模组：把编辑器能力暴露成 `window.rpenBridge`（含 `cmd` 原生命令转发） |
 
 **技法与手感词典**（双压 / 轮指 / 纵连 / 阶梯 / 锁指交互 / 滑条带 / 反向音符 /
 音节驱动 / 歌词同步 / 判定线姿态 / 段落密度模板）：

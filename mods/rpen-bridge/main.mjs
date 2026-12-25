@@ -380,6 +380,47 @@ export function createBridge(api) {
       return { ok: true, label, ...report, result, revision: revisionOf(editor.chart), stats: chartStats(editor.chart) };
     },
 
+    /**
+     * 转发到编辑器**内置命令注册表**——也就是原项目 AI 面板用的那一整套
+     * （text_fit / noise_fit / curve_notes / trajectory_* / line_manage …）。
+     * 不带 name 时列出全部命令。
+     *
+     * 这是"不重写也全覆盖"的正路：原生生成器几百行算法，自己抄一遍只会抄歪。
+     * 代价是放开了原生的审批环节（permission:'full'），所以：
+     * **归属仍是本桥接的一次 commit，撤销一次就回退**，但危险操作要自己掂量。
+     */
+    async cmd({ name, args = {}, permission = 'full', list = false } = {}) {
+      const registry = editor.agent?.commands;
+      if (!registry) throw new Error('当前构建没有暴露 editor.agent.commands');
+      if (list || !name) {
+        const tools = registry.tools();
+        return {
+          count: tools.length,
+          tools: tools.map(item => ({ name: item.function.name, description: item.function.description })),
+        };
+      }
+      const tool = registry.tools().find(item => item.function.name === name);
+      if (!tool) throw new Error(`内置命令里没有 ${name}`);
+      if (paused) throw new Error('桥接已被暂停（在角标或界面恢复后再调用）');
+      const payload = { ...args };
+      // 原生写命令要求带 revision（形如 chart_12）。编辑器没有暴露 getter，
+      // 就用它自己的只读命令现取一次，永远和它一致。
+      if ((tool.function.parameters?.required ?? []).includes('revision') && payload.revision == null) {
+        const probe = await registry.execute('editor_context', {}, { permission: 'full' });
+        payload.revision = probe?.result?.revision;
+      }
+      const before = revisionOf(editor.chart);
+      const outcome = await registry.execute(name, payload, { permission });
+      return {
+        command: name,
+        ...outcome,
+        nativeRevision: payload.revision ?? null,
+        revisionBefore: before,
+        revision: revisionOf(editor.chart),
+        stats: editor.hasDocument ? chartStats(editor.chart) : null,
+      };
+    },
+
     travel({ direction = 'undo' } = {}) {
       if (direction !== 'undo' && direction !== 'redo') throw new Error('direction 只能是 undo / redo');
       const before = revisionOf(editor.chart);

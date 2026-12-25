@@ -6,7 +6,9 @@
 
 > 它替代的是「内置 AI 面板必须填 API Key」这条路径，不是替代编辑器本身。
 > 内置面板那套 `chart_script` / `chart_patch` / `trajectory_generate` 的能力，
-> 这里用同一台机器上的 `rpen.mjs` + 原生 `editor` 接口重做了一遍。
+> 这里用同一台机器上的 `rpen.mjs` + 原生 `editor` 接口重做了一遍；**并且**通过 `cmd`
+> 把编辑器原生的 52 条命令（曲线轨迹、文字拼合、噪域拟合、振动…）原样借来用——
+> 见 [`docs/07-rpen-bridge/03-native-commands.md`](../../docs/07-rpen-bridge/03-native-commands.md)。
 
 ## 为什么是「模组 + CDP」而不是「模组 + 本地服务器」
 
@@ -49,15 +51,21 @@ node tools/rpen_bridge/rpen.mjs context           # META / BPM / 线 / 选区
 node tools/rpen_bridge/rpen.mjs script --file draft.mjs   # 在谱面副本上跑脚本
 node tools/rpen_bridge/rpen.mjs seek '{"seconds":2}'
 node tools/rpen_bridge/rpen.mjs shot frames/00.png        # 真实画面截图
+
+# 调用编辑器原生生成器（曲线轨迹 / 文字拼合 / 噪域 / 振动 …）
+node tools/rpen_bridge/rpen.mjs cmd '{}'                                  # 列全部内置命令
+node tools/rpen_bridge/rpen.mjs cmd '{"name":"line_manage","args":{"action":"ensure","count":4}}'
 ```
 
-操作全集见 [`docs/07-rpen-bridge/02-ops.md`](../../docs/07-rpen-bridge/02-ops.md)。
+操作全集见 [`docs/07-rpen-bridge/02-ops.md`](../../docs/07-rpen-bridge/02-ops.md)，
+`cmd` 的用法与配方见 [`03-native-commands.md`](../../docs/07-rpen-bridge/03-native-commands.md)。
 
 ## 能力与边界
 
 | 能做 | 不能做 |
 |---|---|
 | 读写谱面任意字段（JSON Pointer） | 联网、调模型、读你的密钥 |
+| 调用编辑器原生 52 条命令（含全部生成器） | 拿到 Node、任意磁盘、终端 |
 | 批量生成音符/事件、跑算法 | 拿到 Node、任意磁盘、终端 |
 | 定位、播放、进预览、截图 | 绕过编辑器自己的校验（写坏的谱面会被自检拦下） |
 | 一步撤销 / 重做 | 悄悄改你的谱面库（保存仍需 `save`） |

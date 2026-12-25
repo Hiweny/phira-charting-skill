@@ -1,0 +1,54 @@
+# 文档地图（我要干 X → 读这几页）
+
+> 不确定从哪进就从这里进。**先选路线**（见 [`AGENTS.md`](../AGENTS.md) §1），再按任务找页。
+> 一次别读超过 4 页——读完就动手，边做边回来查。
+
+---
+
+## 一、按任务查
+
+| 我要干的事 | 先读 | 再跑 |
+|---|---|---|
+| 从 0 做一张能导入的谱 | [`SKILL.md`](../SKILL.md) §2 十阶段 | `python tools/analyze_music.py` |
+| 拿到歌不知道从哪下手 / 要和用户对稿 | [`03-workflow/00-intake.md`](03-workflow/00-intake.md) | — |
+| 真正听懂这首歌（节奏/结构/歌词/情感） | [`03-workflow/01-music-analysis.md`](03-workflow/01-music-analysis.md) | `tools/extract_tags.py` → `analyze_music.py` |
+| 写音符：密度、手型、母题 | [`03-workflow/02-chart-authoring.md`](03-workflow/02-chart-authoring.md) + [`04-reference/08-pattern-lexicon.md`](04-reference/08-pattern-lexicon.md) | `chart_builder.py` |
+| 让判定线"演起来" | [`03-workflow/03-judge-line-choreography.md`](03-workflow/03-judge-line-choreography.md) + [`04-reference/11-note-and-line-choreography.md`](04-reference/11-note-and-line-choreography.md) | 路线 B 里 `seek` + `shot` 看 |
+| 加图片 / 文字 / 视频 / shader | [`03-workflow/04-effects.md`](03-workflow/04-effects.md) + [`04-reference/13-media-layers.md`](04-reference/13-media-layers.md) | `add_paint` / `add_gif` / `add_effect` |
+| 卡同步、调手感、排键 | [`03-workflow/08-groove-and-sync.md`](03-workflow/08-groove-and-sync.md) | `tools/sync_check.py` |
+| 定难度、定画面比例 | [`03-workflow/05-difficulty-and-proportion.md`](03-workflow/05-difficulty-and-proportion.md) | `tools/difficulty_predict.py` |
+| **在真编辑器里改，边改边看** | [`07-rpen-bridge/00-overview.md`](07-rpen-bridge/00-overview.md) → [`01-agent-loop.md`](07-rpen-bridge/01-agent-loop.md) | `rpen.mjs status / seek / shot` |
+| **调用编辑器原生生成器**（曲线轨迹、文字拼合、噪域图案、振动…） | [`07-rpen-bridge/03-native-commands.md`](07-rpen-bridge/03-native-commands.md) | `rpen.mjs cmd '{"name":"..."}'` |
+| 桥接的 op 语义 / 排错 | [`07-rpen-bridge/02-ops.md`](07-rpen-bridge/02-ops.md) | — |
+| 桥接到底覆盖了哪些能力、缺什么 | [`07-rpen-bridge/04-coverage.md`](07-rpen-bridge/04-coverage.md) | — |
+| 导入报错 | [`02-pitfalls/PITFALLS.md`](02-pitfalls/PITFALLS.md) | `bash tools/selfcheck.sh` |
+| 写完自检、出联系表/视频 | [`06-qc/01-self-check.md`](06-qc/01-self-check.md) + [`02-visual-selfcheck.md`](06-qc/02-visual-selfcheck.md) | `preview_render.py` |
+| 上真机验证手感 | [`06-qc/03-real-engine.md`](06-qc/03-real-engine.md) | — |
+| 偷师社区高分谱 | [`04-reference/03-community-sampling.md`](04-reference/03-community-sampling.md) | `tools/phira_community.py` |
+| 找歌 / 找皮肤 / 换材质 | [`05-resources/02-asset-sources.md`](05-resources/02-asset-sources.md) | — |
+| 查字段类型、源码在哪 | [`05-resources/01-links.md`](05-resources/01-links.md) | `rpen.mjs cmd '{"name":"editor_source"}'` |
+| 接手仓库、别弄坏已有内容 | [`../AGENTS.md`](../AGENTS.md) | — |
+
+---
+
+## 二、四个目录各管什么（别放错地方）
+
+| 目录 | 管什么 | 不是什么 |
+|---|---|---|
+| `docs/01-format/` | **事实**：字段类型、时间系统、引擎语义 | 不是教程，不写"建议怎么做" |
+| `docs/02-pitfalls/` | **后果**：报错原文 → 病因 → 修法 | 不是规范 |
+| `docs/03-workflow/` | **方法**：先做什么后做什么、怎么判断 | 不写字段表 |
+| `docs/04-reference/` | **样本**：拆解、案例、手法词典 | 不是可直接抄的成品谱 |
+| `docs/05-resources/` | **外部**：链接、曲源、素材 | — |
+| `docs/06-qc/` | **验收**：怎么证明它好了 | — |
+| `docs/07-rpen-bridge/` | **这条新路线**：桥接、原生命令、覆盖边界 | — |
+| `docs/00-learning-log.md` | **时间线**：谁在哪天试了什么、错了什么 | 只追加，不改旧条目 |
+
+---
+
+## 三、编号约定（新加文档照这个来）
+
+- `docs/NN-主题/NN-名字.md`，两位数字，顺序即阅读顺序；`00-` 留给总览。
+- 案例：`04-reference/NN-case-曲名拼音.md`。
+- 一份文档只回答一个问题；跨主题的内容写交叉链接，不复制段落。
+- 写完在**本文件**的表里加一行，否则下一个 agent 找不到它。

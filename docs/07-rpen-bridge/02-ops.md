@@ -47,6 +47,24 @@ api.clone(v), api.stats(), api.log(...)
 
 `dryRun: true` 只返回计划与自检结果，不写谱面——**先用它确认再提交**。
 
+## 转发原生命令（v0.2 新增）
+
+| op | 参数 | 说明 |
+|---|---|---|
+| `cmd` | `{name?, args?, permission?, list?}` | 把调用转发到编辑器**内置命令注册表**（52 条：`trajectory_generate` / `curve_notes` / `text_fit` / `noise_fit` / `event_shake` / `line_manage` …）。不带 `name` 或 `list:true` 时列出全部命令 |
+
+```bash
+node tools/rpen_bridge/rpen.mjs cmd '{}'                       # 清单
+node tools/rpen_bridge/rpen.mjs cmd '{"name":"line_manage","args":{"action":"ensure","count":4}}'
+```
+
+- **`revision` 自动补**：需要它的命令，桥接会先 `editor_context` 取当前修订号再填。你显式传就以你的为准。
+- `permission` 默认 `'full'`，即跳过原项目的人工审批——风险与兜底见
+  [`03-native-commands.md`](03-native-commands.md) §6。
+- 生成器**默认不覆盖**已有事件，冲突会直接报错并要求 `replace:true`。
+
+配方与全部命令清单：[`03-native-commands.md`](03-native-commands.md)。
+
 ## 播放与画面
 
 | op | 参数 |

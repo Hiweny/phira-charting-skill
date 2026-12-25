@@ -265,6 +265,58 @@
 
 ---
 
+## 2026-12-25 · 框架重构：代码层与编辑器层并存；摸到原生命令注册表
+
+### 架构结论（写进 `AGENTS.md` / `docs/00-map.md` / `SKILL.md` 路线图）
+
+- **一个技能，两个入口**，不是两个技能。A 代码层（`chart_builder.py` + 离屏渲染）管"量"，
+  B 编辑器层（`rpen-bridge`）管"味"，共用格式知识 / 踩坑表 / 审美契约 / 验收标准。
+  口诀：**"量"用 A，"味"用 B**，主力是混用（A 铺骨架 → B 调味看图 → 回 A 打包）。
+- 交接靠两份入口文件：`README.md`（人看）+ `AGENTS.md`（agent 看，含本机环境与检查清单），
+  加一份路由表 `docs/00-map.md`（"我要干 X → 读哪几页"）。原十阶段流程**一字未改**，仍是 A 线正文。
+
+### 关键发现：编辑器把命令注册表暴露在页面上
+
+- `window.rpenMods.editor.agent.commands` 有 `register / tools() / execute(name, args, {permission})`，
+  是**原项目 AI 面板用的同一套 52 条命令**（`src/core/agent-commands.mjs`）。
+- `permission: 'full'` 时**不触发审批弹窗**，直接执行 —— 所以桥接可以原样借用原生生成器，
+  不必重写 `text_fit` / `noise_fit` / `curve_notes` / `trajectory_*` 这些几百行的算法。
+- 模组侧同样能接进这层：`api.agent.register({name, description, access, parameters, prepare})`
+  可以把自己的工具**加进**内置面板的工具表（不是替代）。
+- 模组还能 `api.importInternal('core/chart.mjs')` 直接 import 编辑器内部模块
+  （实测拿到 `createChart / createNote / createEvent / assertChart / diagnose`）——
+  将来要在模组里做"更懂格式"的校验，从这儿进，别抄一份。
+
+### 语义细节（都是实测，不是读文档推的）
+
+1. **原生写命令要 `revision`**（形如 `chart_5`），编辑器没暴露 getter；
+   桥接的 `cmd` 用只读命令 `editor_context` 现取再补，保证永远一致。
+   注意它和桥接自己的 `revision`（整数、谱面对象身份）**不是一回事**。
+2. **`event_shake` 的 `track` 是 `moveXEvents/moveYEvents/rotateEvents`**，不是 `moveX`。写错报
+   `arguments.track 不在允许值中`。
+3. **`bpm_set` 的条目是 `{beat, bpm}`**（`beat` 可写 `0`、`"3:1/2"`、`[3,1,2]`），
+   不是 `{startTime, bpm}`。写错报 `arguments.entries[0].beat 为必填项`。
+4. **生成器默认不覆盖已有事件**：报错原文
+   `目标区间已有事件；先读取现有事件，确认后使用 replace=true`。先 `chart_query` 看清，再 `replace`。
+5. **曲线轨迹在单个冻结帧上看不出弧度**，只看到位移。验证要在 2–3 个时间点各截一张，
+   或直接 `get` 事件点数；`output:'events'` 与 `output:'trajectory'` 是两种存法，后者还能手调。
+6. 命令超时**不等于没执行**（窗口在后台时 `Runtime.evaluate` 会拖几十秒），先 `status` / `get` 核对再决定补不补。
+
+### 执行环境上的两个坑（本机）
+
+- Windows 上没有 `bash`：`tools/selfcheck.sh` / `package_chart.sh` 需要 Git Bash 或 WSL，
+  否则改用 `python tools/validate_chart.py` 逐条跑（A 线文档里的命令按 bash 写的，注意替换）。
+- 编辑器升级会覆盖 `desktop/main.cjs`，**调试端口补丁会消失** → `patch-upstream.ps1` 重打。
+
+### 未解 / 下一步
+
+- [ ] `cmd` 的常用配方固化成 CLI 子命令（`shake` / `traj` / `curve`），少写 JSON；
+- [ ] 多时间点批量截图（`shots --beats 8,12,16`），补上"轨迹单帧看不出弧度"这个自检短板；
+- [ ] `audio_analyze` 的候选时间 → 自动铺草稿音符（打通"听歌 → 草稿"）；
+- [ ] 本机素材一键入谱面（本机文件 → `asset_write`）。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text
