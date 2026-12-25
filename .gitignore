@@ -20,5 +20,9 @@ contact_sheet.png
 # 社区取样（体积大，只做本地学习）
 samples/
 
+# 桥接临时文件（截图、草稿、打包产物）
+.tmp/
+frames/
+
 # 系统
 .DS_Store

@@ -1,0 +1,49 @@
+{
+  "protocol": "rpen-mod",
+  "api": 1,
+  "id": "rpen-bridge",
+  "name": {
+    "zh-CN": "本地 Agent 桥",
+    "en-US": "Local Agent Bridge"
+  },
+  "version": "0.1.0",
+  "author": {
+    "zh-CN": "Hiweny",
+    "en-US": "Hiweny"
+  },
+  "description": {
+    "zh-CN": "把 Re:PhiEdit Next 的编辑能力暴露成一层本地命令接口（window.rpenBridge），不依赖任何模型 API。外部 agent 通过 CDP 或控制台调用即可读谱、改谱、试听、定格截图；所有写操作走原生 commit，一步撤销。",
+    "en-US": "Exposes Re:PhiEdit Next editing as local commands (window.rpenBridge) with no model API. External agents drive it over CDP or the console: read, patch, preview, freeze frames. Every write goes through the native commit path and is undoable in one step."
+  },
+  "entry": "main.mjs",
+  "homepage": "https://github.com/Hiweny/phira-charting-skill",
+  "settings": {
+    "show-chip": {
+      "type": "boolean",
+      "label": {
+        "zh-CN": "显示状态角标",
+        "en-US": "Show status chip"
+      },
+      "description": {
+        "zh-CN": "左下角显示桥接状态与最近一次操作，可从角标暂停接入。",
+        "en-US": "Shows bridge state and the last operation in the corner; pause access from there."
+      },
+      "default": true
+    },
+    "settle-frames": {
+      "type": "number",
+      "label": {
+        "zh-CN": "提交后等待帧数",
+        "en-US": "Frames to settle after commit"
+      },
+      "description": {
+        "zh-CN": "每次写入后等待多少个渲染帧再返回，便于紧接着截图。",
+        "en-US": "How many render frames to wait after a write before returning, so a screenshot right after is stable."
+      },
+      "default": 2,
+      "min": 0,
+      "max": 10,
+      "step": 1
+    }
+  }
+}

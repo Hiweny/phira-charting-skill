@@ -1,0 +1,82 @@
+# 02 · 命令参考
+
+所有操作都是 `window.rpenBridge.call(op, args)`。命令行：
+
+```bash
+node tools/rpen_bridge/rpen.mjs <op> '<json>'      # 传参数
+node tools/rpen_bridge/rpen.mjs <op> --file x.json # 参数从文件读
+node tools/rpen_bridge/rpen.mjs script --file draft.mjs  # JS 源码从文件读
+node tools/rpen_bridge/rpen.mjs shot out.png
+node tools/rpen_bridge/rpen.mjs eval '<表达式>'    # 直接改页面（逃生口）
+```
+
+通用开关：`--port 9222`（或环境变量 `RPEN_DEBUG_PORT`）。
+
+## 只读
+
+| op | 参数 | 返回 |
+|---|---|---|
+| `ping` | — | `{pong, protocol, modVersion}` |
+| `status` | — | 是否有谱面、名字、`revision`、行数、音符数、当前秒/拍、是否播放、是否被暂停 |
+| `context` | — | `META`、`BPMList`、分组、每条的层数/音符/事件计数、选区 |
+| `get` | `{path, fields?}` | JSON Pointer 取值；`fields` 对数组做投影 |
+| `query` | `{path, where, sort, offset, limit, fields}` | 结构化查询，保留原索引 |
+| `stats` | — | 行数、音符数、各类事件总数 |
+| `validate` | — | `{errors, warnings}`（硬类型规则，不等同 R11） |
+
+`query` 的 `where` 是数组，每项 `{field, op, value}`，`op` 取
+`eq neq gt gte lt lte in contains exists`；`field` 支持 `a.b.c` 路径。
+
+## 写入（都走一次 commit，都可一步撤销）
+
+| op | 参数 | 说明 |
+|---|---|---|
+| `patch` | `{ops:[{op,path,value}], label?, dryRun?}` | `set` / `remove` / `insert` / `append`；先克隆再逐条应用，最后整体提交 |
+| `script` | `{source, label?, dryRun?, timeoutMs?}` | 在谱面副本上跑 ES module，默认导出 `async (chart, api) => ({chart, result})` |
+| `travel` | `{direction:'undo'\|'redo'}` | 原生撤销/重做 |
+
+`script` 的 `api` 提供：
+
+```js
+api.bt(bar, num, den)          // [14,1,2]
+api.fromNumber(14.5)           // [14,0,1]（取整，谨慎）
+api.note(type, beat, x, endBeat)          // 完整 note 对象
+api.event(start, end, sBeat, eBeat, easing) // 完整事件对象
+api.clone(v), api.stats(), api.log(...)
+```
+
+`dryRun: true` 只返回计划与自检结果，不写谱面——**先用它确认再提交**。
+
+## 播放与画面
+
+| op | 参数 |
+|---|---|
+| `seek` | `{seconds}` 或 `{beat}`，`pause` 默认 true |
+| `play` / `pause` | — |
+| `preview` | `{visible:true}` 进入预览（游戏画面），`false` 回到编辑视图 |
+| `line` | `{index}` 切换当前判定线 |
+| `notify` | `{text, level}` 在编辑器右下角弹提示 |
+| `save` | — 走编辑器原生保存（写入谱面库） |
+
+截图不是 op，是管道能力：`rpen.mjs shot` → CDP `Page.captureScreenshot`。
+**截图前先 `preview` + `seek`**，否则拍到的是编辑网格。
+
+## 打断
+
+| 方式 | 效果 |
+|---|---|
+| `pauseBridge {value:true}` | 所有写操作立即报错，只读仍可用 |
+| 角标上的「暂停」按钮 | 同上，纯人操作 |
+| 编辑器里 `Ctrl+Z` | 撤销桥接的上一次提交，不影响后续 |
+| 用户手动编辑 | `revision` 变化；下一次写前必须重读 |
+
+## 返回里的 `revision`
+
+`revision` 是谱面对象的身份号（同一个谱面对象 = 同一个号，任何提交都会变）。
+它**不是**版本号也不是保存序号，只用来判断「我手里这份数据是不是过期的」：
+
+```bash
+node tools/rpen_bridge/rpen.mjs context   # 记下 revision
+# ... 用户可能动过 ...
+node tools/rpen_bridge/rpen.mjs status    # revision 变了 → 重新 get 当前数据
+```

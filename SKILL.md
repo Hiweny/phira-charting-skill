@@ -18,6 +18,11 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 >
 > **制谱时牢记**：视觉与手感**只看代码看不出来**。每写完一段就渲染联系表/视频，
 > 自己先看，再交给主人。
+>
+> **如果本机装了 RPE Next**：优先用 [`mods/rpen-bridge`](mods/rpen-bridge/README.md)（[说明](docs/07-rpen-bridge/00-overview.md)、
+> [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek`、`shot`、
+> 自己看图再改，比导出 JSON 让主人试快一个数量级。开局先 `status` 确认有音频、BPM 图正确、
+> 记下 `revision`；每次改完至少截 3 张（段首、最密处、段尾）。
 
 ---
 

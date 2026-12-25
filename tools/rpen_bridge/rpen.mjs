@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// rpen.mjs — 从命令行驱动 Re:PhiEdit Next 里的 window.rpenBridge（模组 rpen-bridge）。
+//
+// 前提：编辑器以 --remote-debugging-port=9222 启动（开始菜单快捷方式已带该参数）。
+// 用法：
+//   node tools/rpen_bridge/rpen.mjs status
+//   node tools/rpen_bridge/rpen.mjs context
+//   node tools/rpen_bridge/rpen.mjs patch '{"ops":[{"op":"set","path":"/META/level","value":"13"}]}'
+//   node tools/rpen_bridge/rpen.mjs script --file draft.mjs
+//   node tools/rpen_bridge/rpen.mjs shot frames/00.png
+//   node tools/rpen_bridge/rpen.mjs eval "return window.rpenBridge.ops"
+//
+// 依赖：Node 18+（用全局 fetch / WebSocket）。不引三方包。
+
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+
+const args = process.argv.slice(2);
+const portFlag = args.findIndex(a => a === '--port');
+const port = portFlag >= 0 ? Number(args.splice(portFlag, 2)[1]) : Number(process.env.RPEN_DEBUG_PORT || 9222);
+const fileFlag = args.indexOf('--file');
+const fromFile = fileFlag >= 0 ? args.splice(fileFlag, 2)[1] : null;
+
+const [command = 'status', ...rest] = args;
+
+async function findTarget() {
+  let targets;
+  try {
+    targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  } catch (error) {
+    throw new Error(`连不上 ${port} 端口。请先用带 --remote-debugging-port=${port} 的方式启动编辑器。(${error.message})`);
+  }
+  const page = targets.find(t => t.type === 'page' && /rpe:|index\.html/.test(t.url)) ?? targets.find(t => t.type === 'page');
+  if (!page) throw new Error('没找到可用的页面目标');
+  return page;
+}
+
+class Cdp {
+  constructor(url) { this.url = url; this.seq = 0; this.pending = new Map(); }
+  open() {
+    return new Promise((resolve, reject) => {
+      this.ws = new WebSocket(this.url);
+      this.ws.addEventListener('open', () => resolve(this));
+      this.ws.addEventListener('error', event => reject(new Error('CDP 连接失败: ' + (event?.message ?? 'unknown'))));
+      this.ws.addEventListener('message', event => {
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.id == null) return;
+        const entry = this.pending.get(message.id);
+        if (!entry) return;
+        this.pending.delete(message.id);
+        if (message.error) entry.reject(new Error(message.error.message));
+        else entry.resolve(message.result);
+      });
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`${method} 超时`));
+      }, 60000);
+      timer.unref?.();
+      this.pending.set(id, {
+        resolve: value => { clearTimeout(timer); resolve(value); },
+        reject: error => { clearTimeout(timer); reject(error); },
+      });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  close() { try { this.ws?.close(); } catch {} }
+}
+
+async function evaluate(cdp, expression) {
+  const result = await cdp.send('Runtime.evaluate', {
+    expression, awaitPromise: true, returnByValue: true, userGesture: true,
+  });
+  if (result.exceptionDetails) {
+    const detail = result.exceptionDetails;
+    const message = detail.exception?.description ?? detail.text ?? '页面执行出错';
+    throw new Error(message);
+  }
+  return result.result?.value;
+}
+
+function print(value) {
+  if (value === undefined) console.log('(undefined)');
+  else if (typeof value === 'string') console.log(value);
+  else console.log(JSON.stringify(value, null, 2));
+}
+
+async function main() {
+  if (command === 'eval') {
+    const source = fromFile ? await readFile(fromFile, 'utf8') : rest.join(' ');
+    if (!source) throw new Error('eval 需要一段表达式');
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    try { print(await evaluate(cdp, `(async () => { ${source} })()`)); } finally { cdp.close(); }
+    return;
+  }
+
+  if (command === 'setfile') {
+    const [selector, ...paths] = rest;
+    if (!selector || !paths.length) throw new Error('setfile 需要选择器与文件路径');
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    try {
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+      if (!nodeId) throw new Error(`页面上找不到 ${selector}`);
+      await cdp.send('DOM.setFileInputFiles', { files: paths, nodeId });
+      console.log(`已向 ${selector} 注入 ${paths.length} 个文件`);
+    } finally { cdp.close(); }
+    return;
+  }
+
+  if (command === 'shot') {
+    const file = rest[0];
+    if (!file) throw new Error('shot 需要输出路径');
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    try {
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, Buffer.from(shot.data, 'base64'));
+      console.log(file);
+    } finally { cdp.close(); }
+    return;
+  }
+
+  const payload = command === 'script' && fromFile
+    ? { source: await readFile(fromFile, 'utf8') }
+    : fromFile ? JSON.parse(await readFile(fromFile, 'utf8')) : (rest[0] ? JSON.parse(rest[0]) : {});
+  const page = await findTarget();
+  const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+  try {
+    const value = await evaluate(cdp, `(async () => {
+      const bridge = window.rpenBridge;
+      if (!bridge) throw new Error('页面里没有 window.rpenBridge：模组 rpen-bridge 未启用');
+      return await bridge.call(${JSON.stringify(command)}, ${JSON.stringify(payload)});
+    })()`);
+    print(value);
+  } finally { cdp.close(); }
+}
+
+main().then(() => process.exit(0)).catch(error => {
+  console.error('× ' + (error?.message ?? error));
+  process.exit(1);
+});

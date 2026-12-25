@@ -22,6 +22,7 @@
 - 想让 note / 判定线"活过来"（任意轨迹、拟物化、3D 纵深）→ 读 [`11-note-and-line-choreography.md`](docs/04-reference/11-note-and-line-choreography.md) 与 [`10-case-shiluozhiyu.md`](docs/04-reference/10-case-shiluozhiyu.md)。
 - 想学颜色、节奏交互、线框空间与留白 → 读 [`12-case-shenzhendong.md`](docs/04-reference/12-case-shenzhendong.md)（《深圳东》逐帧视觉拆解）。
 - 想嵌外部图片 / GIF / 文字 / 视频 / shader → 读 [`13-media-layers.md`](docs/04-reference/13-media-layers.md)（含"皮肤单图当贴图素材"）。
+- **想让 agent 在真编辑器里边改边看（不用 API Key）** → 读 [`mods/rpen-bridge`](mods/rpen-bridge/README.md) 与 [`docs/07-rpen-bridge/`](docs/07-rpen-bridge/00-overview.md)：桥接 RPE Next，改一屏看一屏。
 - 先搞清主人固定的审美底线（多线分工 / Lv12–13 / 几何美 / 歌词时限）→ 读 [`06-art-contract.md`](docs/03-workflow/06-art-contract.md)。
 - 找歌 / 找皮肤 / 想在高潮"换材质" → 读 [`02-asset-sources.md`](docs/05-resources/02-asset-sources.md)。
 - 要在真实 Phira 里验证（皮肤、打击特效、手感）→ 读 [`03-real-engine.md`](docs/06-qc/03-real-engine.md)。
@@ -88,8 +89,12 @@ bash tools/package_chart.sh my-chart        # → my-chart.zip
 │   ├── 03-workflow/              # 接单对稿 → 音乐歌词情感 → 难度比例 → 写谱 → 线编排 → 特效 → 审美契约
 │   ├── 04-reference/             # 精品谱拆解方法论 + 大师案例 + 社区取样 + note/线编排手册
 │   ├── 05-resources/             # 维基、官方文档、GitHub 生态、源码导览、曲源与皮肤
-│   └── 06-qc/                    # 自检流程 + 视觉自检（离屏渲染）+ 真机验证
+│   ├── 06-qc/                    # 自检流程 + 视觉自检（离屏渲染）+ 真机验证
+│   └── 07-rpen-bridge/           # 本地 Agent 桥：真编辑器里的改—看—改循环
+├── mods/
+│   └── rpen-bridge/              # RPE Next 模组：把编辑器能力暴露给本地 agent
 ├── tools/
+│   ├── rpen_bridge/rpen.mjs      # 桥接的命令行客户端（CDP）
 │   ├── analyze_music.py          # librosa 音乐分析
 │   ├── lyrics_align.py           # 歌词（LRC/SRT）→ beat 落点表
 │   ├── chart_builder.py          # 谱面构建库（bt/note/line/event 封装）
