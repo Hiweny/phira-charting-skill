@@ -226,6 +226,29 @@
 - `docs/03-workflow/08-groove-and-sync.md`：采音三层、强弱结构、Pattern 库、排键网格、线运动三尺度；
 - 硬规则 R13：交付前同步率必须 ≥70%，否则一切表演都是白搭。
 
+## 2026-12-25
+
+### 调研两个工具 → [22-tools-survey.md](04-reference/22-tools-survey.md)
+
+- **Re:PhiEdit Next**（kclg-YSJ/rpe-next）：cmdysj 用 AI 重构的网页+桌面编辑器；网页纯静态、
+  数据存 IndexedDB；内置 AI 辅助（DeepSeek 等，逐次批准）；protocols/ 里有 AI Agent 协议。
+- **phira-chart-ai**（dh-114）：DSH 插件 27 工具；engine.md 对照 prpr 源码；
+  可玩性 12 项；定数公式（25 谱标定，MAE 0.86）；24 谱横向分位；类型配比基准。
+
+### 搬进本仓库
+
+- `docs/01-format/07-engine-semantics.md`：引擎语义速查（空隙保持 / 不排序 / 空数组 / extra 坑）
+- `tools/playability_check.py`：可玩性 12 项（Python 重写，跑过《时间尽头》与《秋画》）
+- `tools/difficulty_predict.py`：定数预测（《时间尽头》预测 12.90 vs 标称 13.0）
+- P24–P26、R14
+
+### 未解
+
+- [ ] playability 12 项的「跨音符手数」（Hold 期间手被占着）目前只按同刻事件算，还没并入区间
+- [ ] 横向分位 / 类型配比基准暂未写成校验项（先当参考）
+
+---
+
 ### 被主人纠正的点
 
 - **第一版整首看不见一个 note**：所有线的 `speedEvents` 是空数组，prpr 按 0/1 解析，
