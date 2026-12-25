@@ -408,6 +408,40 @@ Phigros/Phira 的 Perfect 窗口是 ±80 ms —— 76.9 ms 意味着大部分人
 
 ---
 
+### P24 事件之间是「保持」不是「插值」；关键帧不排序会错位
+
+**来源**：prpr `parse/rpe.rs` / `core/anim.rs`（经 dh-114/phira-chart-ai 的 `engine.md` 核对）。
+
+- 每个事件生成两个关键帧 `(startTime, start, 缓动)` 与 `(endTime, end, tween 0)`，
+  **tween 0 是阶跃**；**事件之间的空隙保持上一事件的结束值，不会自动插值**。
+  → 想让它动，必须把事件首尾相接写满。
+- **关键帧数组不排序**：顺序 = 时间顺序。写入必须 `startTime` 升序；
+  唯一例外是 `speedEvents`（引擎自己会排序）。
+  → 手写 `colorEvents` / 自定义 extended 时格外小心；乱序不崩但值会算错。
+
+---
+
+### P25 空事件数组 `[]` 与零时长事件
+
+- `"xxxEvents": []`（显式空数组）不会被跳过：
+  - 前面有层带事件 → `unwrap()` **闪退**；
+  - 排在链首 → 后面各层事件被**静默丢弃**（不崩，画面全错）。
+  修法只有一条：**删键**。
+- **零时长事件（startTime == endTime）** 很多实现会跳过 → 拿它做「alpha 闸门」会失效。
+
+---
+
+### P26 `extra.json` 的三个解析坑
+
+1. `bpm` 是 `Single(f64) | List([{ time: Triple, bpm }])` —— 字段名是 **`time`**，
+   不是 chart.json 的 `startTime`。写错 → 客户端报
+   `Failed to parse extra` / `data did not match any variant of untagged enum BpmForm`，整谱加载失败。
+   → 常量 BPM 直接写数字。
+2. `vars` 里的 `vec4`（如 `vignette.color`）是 **0–255 整数**，写 0~1 浮点 → 解析失败。
+3. 自定义 GLSL 的 uniform 必须写成 `uniform <type> <name>; // %默认值%`。
+
+---
+
 ## 二、能导入但"没法玩"的问题
 
 | 症状 | 病因 | 修法 |
