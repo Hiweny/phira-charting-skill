@@ -36,7 +36,8 @@
   if (!app.commandLine.hasSwitch('remote-debugging-port')) app.commandLine.appendSwitch('remote-debugging-port', '9222');
   ```
 
-  原文件已备份为 `desktop/main.cjs.rpen-bridge-backup`。**升级编辑器会覆盖 main.cjs，需要重新打这一行。**
+  原文件已备份为 `desktop/main.cjs.rpen-bridge-backup`。**升级编辑器会覆盖 main.cjs，需要重新打这一行**——
+  升级后跑一次 `pwsh tools/rpen_bridge/patch-upstream.ps1 -AppRoot "<...>\resources\app"` 即可。
 
 端口只监听 `127.0.0.1`，但本机任何进程都能借此控制编辑器——不需要时删掉补丁或用启动参数按需开启。
 

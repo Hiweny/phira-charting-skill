@@ -95,6 +95,7 @@ bash tools/package_chart.sh my-chart        # → my-chart.zip
 │   └── rpen-bridge/              # RPE Next 模组：把编辑器能力暴露给本地 agent
 ├── tools/
 │   ├── rpen_bridge/rpen.mjs      # 桥接的命令行客户端（CDP）
+│   ├── rpen_bridge/patch-upstream.ps1  # 编辑器升级后重打 CDP 端口补丁
 │   ├── analyze_music.py          # librosa 音乐分析
 │   ├── lyrics_align.py           # 歌词（LRC/SRT）→ beat 落点表
 │   ├── chart_builder.py          # 谱面构建库（bt/note/line/event 封装）
