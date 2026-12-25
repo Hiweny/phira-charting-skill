@@ -47,7 +47,7 @@ agent（我） ──CDP──> window.rpenBridge ──> editor.commit() ──
   「你自己决定跑什么代码」，所以自检和撤销比审批更重要——这也是它为什么强制走 `commit`。
 
 > **补充（2026-12，v0.2）**：后来发现编辑器把整套命令注册表暴露在页面上
-> （`window.rpenMods.editor.agent.commands`，52 条），于是桥接加了 `cmd` 直接把调用**转发**过去——
+> （`window.rpenMods.editor.agent.commands`，54 条），于是桥接加了 `cmd` 直接把调用**转发**过去——
 > 不再"参照着重写"，而是**同一套生成器换一个入口**。所以现在的能力覆盖是：
 > 桥接自有 op（结构化读写 + 视口 + 截图）+ `cmd`（全部原生命令）。
 > 命令清单与配方见 [`03-native-commands.md`](03-native-commands.md)，

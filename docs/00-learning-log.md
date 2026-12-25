@@ -278,7 +278,7 @@
 ### 关键发现：编辑器把命令注册表暴露在页面上
 
 - `window.rpenMods.editor.agent.commands` 有 `register / tools() / execute(name, args, {permission})`，
-  是**原项目 AI 面板用的同一套 52 条命令**（`src/core/agent-commands.mjs`）。
+  是**原项目 AI 面板用的同一套 54 条命令**（`src/core/agent-commands.mjs`）。
 - `permission: 'full'` 时**不触发审批弹窗**，直接执行 —— 所以桥接可以原样借用原生生成器，
   不必重写 `text_fit` / `noise_fit` / `curve_notes` / `trajectory_*` 这些几百行的算法。
 - 模组侧同样能接进这层：`api.agent.register({name, description, access, parameters, prepare})`

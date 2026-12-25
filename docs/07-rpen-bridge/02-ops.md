@@ -51,7 +51,7 @@ api.clone(v), api.stats(), api.log(...)
 
 | op | 参数 | 说明 |
 |---|---|---|
-| `cmd` | `{name?, args?, permission?, list?}` | 把调用转发到编辑器**内置命令注册表**（52 条：`trajectory_generate` / `curve_notes` / `text_fit` / `noise_fit` / `event_shake` / `line_manage` …）。不带 `name` 或 `list:true` 时列出全部命令 |
+| `cmd` | `{name?, args?, permission?, list?}` | 把调用转发到编辑器**内置命令注册表**（54 条：`trajectory_generate` / `curve_notes` / `text_fit` / `noise_fit` / `event_shake` / `line_manage` …）。不带 `name` 或 `list:true` 时列出全部命令 |
 
 ```bash
 node tools/rpen_bridge/rpen.mjs cmd '{}'                       # 清单
