@@ -203,16 +203,25 @@ def analyze_structure(y, sr, k: int = 8) -> Dict[str, Any]:
 
     rms = librosa.feature.rms(y=y)[0]
     times = librosa.frames_to_time(np.arange(rms.size), sr=sr)
-    labels = []
+    energies = []
     for a, b in segs:
         m = (times >= a) & (times < b)
-        e = float(rms[m].mean()) if m.any() else 0.0
-        labels.append("high" if e > 0.12 else ("mid" if e > 0.05 else "low"))
+        energies.append(float(rms[m].mean()) if m.any() else 0.0)
+    # 不能拿固定绝对阈值给整首歌贴标签：响度归一化后常出现“全曲 high”。
+    # 使用本曲段落的相对分位，同时保留原始 RMS 供人工核对。
+    if not energies or max(energies) < 1e-4:
+        labels = ["low"] * len(energies)
+    else:
+        low_cut = float(np.percentile(energies, 33))
+        high_cut = float(np.percentile(energies, 67))
+        labels = ["high" if e >= high_cut else ("mid" if e >= low_cut else "low") for e in energies]
 
     return {
         "segments": len(segs),
         "boundaries": segs,
         "energy_labels": labels,
+        "segment_rms": [round(e, 6) for e in energies],
+        "energy_method": "within-song terciles of segment mean RMS",
     }
 
 
@@ -231,7 +240,7 @@ def plot(y, sr, out: str, bpm_info: Dict[str, Any]) -> None:
     axes[0].plot(t, y, linewidth=0.3, color="#4a90d9")
     axes[0].set_ylabel("Waveform")
 
-    onset_env = librosa.onset.onset_strength(y=y, sr=sr, aggregate=np.median)
+    onset_env = librosa.onset.onset_strength(y=y, sr=sr)
     ot = librosa.frames_to_time(np.arange(onset_env.size), sr=sr)
     axes[1].plot(ot, onset_env, linewidth=0.6, color="#d9534f")
     axes[1].set_ylabel("Onset")
