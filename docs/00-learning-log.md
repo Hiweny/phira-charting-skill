@@ -547,3 +547,22 @@
 - 云端编辑器（Re:PhiEdit Next 0.14.1 linux-x64）能在 Xvfb 下起、CDP 端口可连（默认 9222 被云浏览器占用，改用 9223），
   但**加载任何第三方模组后渲染进程会卡死**（`Runtime.evaluate` 无响应、`Page.captureScreenshot` 报 Internal error），
   且 CJK 字体显示为豆腐块。本轮因此走"代码生成 + 离屏渲染"路线出片，编辑器接管留待下一轮排查。
+
+## 2026-12-26 深夜：编辑器真机渲染打通（Linux 云端）
+
+前一轮"模组一加载就卡死"是误判：真因是 `rpe://` 协议处理器在 Linux 上用 `net.fetch(file:)` 读 `.mjs` 全部失败，
+前端 JS 根本没起来，页面只剩静态 HTML —— 所以点什么都没反应、CJK 全是豆腐块。
+换成 `readFile` + MIME 后一切正常：`window.__rpe` 可用、界面可点、字体正常。
+
+在这之上确认了三件事：
+1. **不用模组也能驱动**：`app.mjs` 末尾暴露 `__rpe`/`__rpeCommands()`，官方 50 条命令直接可用。
+2. **渲染能无人值守**：`RenderOutputService` 改成写 `RPE_RENDER_DIR`，轮询对话框里的 `Saved:` 即可。
+3. **必须加四个启动参数**：`--mute-audio`（无 ALSA 会卡）、`--ignore-gpu-blocklist --enable-unsafe-swiftshader`
+   （否则 WebGL2 blocklisted）、`--use-gl=angle --use-angle=swiftshader`（软件光栅出画）。
+
+产出：Love Faces 四段（intro/chorus1/chorus2/outro）+ Blinding Lights 两段，
+全部 1280×720/60fps、带判定线/音符/打击特效/combo 的编辑器真实画面。
+另用离屏渲染器批量出了 10 张社区谱的 15 秒片段用于对比学习。
+
+两处脚本坑记一下：渲染面板 `Loop` 默认勾上（不取消永远等不到 Saved）；
+`rpe.mjs load` 要优先取 `chart.json`，否则会抓到 `analysis.json`。
