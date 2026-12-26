@@ -11,8 +11,8 @@
 ## 0. 一句话流程
 
 ```
-歌曲落位 → 建骨架工程 → 导入编辑器 → 分段写 + 定点截图验收 → dump 落盘 → pack 出 zip → Phira 导入实玩
-   assets/      charts/        setfile         script/shots            charts/      exports/        Phira 桌面端
+歌曲落位 → 建骨架工程 → 导入编辑器 → 分段写 + 定点截图验收 → dump 落盘 → pack 出 zip → 交主人手机导入
+   assets/      charts/        setfile         script/shots            charts/      exports/       （他自己玩）
 ```
 
 每一步都**落盘**，所以任何时刻关掉编辑器都不丢东西；下次 `setfile` 重开即续做。
@@ -63,6 +63,8 @@ node tools\rpen_bridge\rpen.mjs setfile "#file-input" ..\charts\曲名-IN12\char
 导入弹窗支持「JSON + 可选素材」一起给：谱面、音乐、封面各一格。
 
 - 成功标志：`node tools\rpen_bridge\rpen.mjs status` 里 `hasDocument: true`、`seconds` 等于曲子时长。
+- 音频是否真绑上，看 `cmd '{"name":"audio_sources","args":{}}'`：出现 `{"id":"original","name":"原音频"}` 就是绑上了
+  （实测 2026-12-26：`chart.json` + `song.wav` 一起给，音源列表出现「原音频」）。
 - 如果只进了谱面没绑上音乐：再给一次 `setfile` 只带音频，或点界面里音乐格子补选。
 - 主人在旁边看的话，**这一步就把编辑器窗口摆到他能看见的位置**，后面全程别最小化（缩了 rAF 会被节流，截图也卡）。
 
@@ -137,6 +139,14 @@ node tools\rpen_bridge\rpen.mjs shots ..\frames\曲名-a2 --beats 8,10,12,14 --p
 
 **为什么必须多张**：单帧看不出弧线、看不出"甩过去又回来"的节奏。曲线的味道只在序列里。
 
+### 5.1b 动效：一段一段渲视频
+
+截图看构图，**看动效必须看视频**。编辑器顶栏「渲染」出 MP4（只渲当前选中的小节范围，够用），
+或者 `cmd '{"name":"preview_capture","args":{...}}'` 取预览帧。
+
+判读：**手指跟不上 / 眼睛找不到下一个音符 / 抖到看不清落点**，这三种感觉只要出现一个，这段就不过。
+Agent 自己看不出来时，把视频/连拍交给主人看——不要用"我觉得还行"结案。
+
 ### 5.2 判读五问（每张图都过一遍）
 
 | 问 | 不合格长什么样 | 怎么改 |
@@ -185,17 +195,14 @@ python tools\pack_phira.py ..\charts\曲名-IN12 --out ..\exports\曲名-IN12.zi
 
 ---
 
-## 8. 导入 Phira 实玩验收
+## 8. 收尾：包交出去，责任交接
 
-1. 开 `D:\nothing\phira制谱项目\phira-desktop\Phira-windows-x86_64-v0.8.3\phira-main.exe`（免安装）。
-2. 主菜单「游玩」→「谱面库」→ 右上角 `+` → 选 `exports\曲名-IN12.zip`。
-3. 出现在「本地」列表 → 点开 → 右下播放。
-4. 看结算页：**MISS 数**（不点也应该是 0 以外的正常判定，不是全崩）、**误差**（几百 ms 说明 offset 错了）、有没有黑屏/无音。
+1. `pack_phira.py` 出 `exports\曲名-IN12.zip`，把**包内清单**贴给主人（谱面名/难度/判定线数/音符数/包内文件）。
+2. 主人在他自己手机上导（Phira → 谱面库 → `+` → 选 zip → 本地 → 玩）。**这一步是他的活。**
+3. 他反馈"没声/黑屏/偏了/判定线不动"，按 [`../09-delivery/00-phira-package.md`](../09-delivery/00-phira-package.md) §5 对照表查，改完重打。
 
-> 本项目实测记录（2026-12-26）：`examples/minimal` 平铺 zip 导入成功 → 列表显示 `Minimal Demo / IN 1` →
-> 播放到结算页，18 个音符全部进入判定（未操作故 MISS 17、误差 +243ms）。**格式这条路是通的。**
-
-不合格就回第 4/6 步改，别在 Phira 里硬凑。
+**不在电脑上装 Phira、不做桌面端实机验收**——主人的口径是：效果他在编辑器和手机上自己看，
+电脑上玩着不好玩，装一份纯属浪费。别自作主张再装回来。
 
 ---
 
@@ -208,7 +215,7 @@ python tools\pack_phira.py ..\charts\曲名-IN12 --out ..\exports\曲名-IN12.zi
 | `patch` 说结构自检没过 | 写坏了必填字段 | 看 `validate` 的 errors 前 5 条，从最后一条改 |
 | 生成器报"目标区间已有事件" | 默认不覆盖 | 先 `query` 读，确认后带 `replace: true` |
 | 截图全黑 | 编辑器被最小化 | 恢复窗口，重拍 |
-| Phira 里谱面黑屏/无音 | 素材没打进包 / `info.yml` 的 `music` 名字不对 | 重新 `pack_phira.py`，看输出的包内清单 |
+| 主人反馈导入后黑屏/无音 | 素材没打进包 / `info.yml` 的 `music` 名字不对 | 重新 `pack_phira.py`，看输出的包内清单 |
 
 ---
 

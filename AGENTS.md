@@ -36,6 +36,9 @@ node tools\rpen_bridge\rpen.mjs dump ..\charts\曲名-IN12 --song ..\assets\song
 python tools\pack_phira.py ..\charts\曲名-IN12 --out ..\exports\曲名-IN12.zip
 ```
 
+zip 打出来就**交给主人自己导到手机**——电脑上不装 Phira，也不做桌面端实机验收；
+演出效果全在编辑器里看（`shots` 截图 + 顶栏「渲染」视频）。
+
 细节、验收判据、打断协议：[`docs/08-editor-authoring/03-agent-driven.md`](docs/08-editor-authoring/03-agent-driven.md)。
 交付格式与 Phira 实机验收：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)。
 
@@ -84,7 +87,6 @@ exports/    出好的 Phira zip（可直接导入游玩，按曲名-难度命名
 samples/    参考谱、社区取样（只读学习，不二次分发）
 assets/     原始素材：songs / illustrations / fonts / textures
 frames/     截图与联系表（验收证据，可随时删）
-phira-desktop/  Phira 本体（v0.8.3 免安装，仅用于最后一关验收）
 ```
 
 **素材只进 `assets/`，工程只进 `charts/`，截图只进 `frames/`。** 别把音频拷进 `charts/`——
@@ -121,6 +123,9 @@ phira-desktop/  Phira 本体（v0.8.3 免安装，仅用于最后一关验收）
 - **只增不改**：加新编号文档、加新 op、加新工具都安全；改现有文档时**追加小节**并标 `> 补充（日期）`，
   不要重写别人写的结论。要推翻旧结论，写"旧说法 → 新发现 → 证据"三段。
 - **每条硬结论都要有证据**：截图、命令输出、报错原文、源码行号。没证据的写"待验证"。
+- **别重复调研已有结论**：交付包结构（平铺 `info.yml` + `chart.json` + 音频 + 曲绘）与
+  `tools/package_chart.sh` 里写的完全一致，`docs/09-delivery/00-phira-package.md` 有定论。
+  上游源码（`prpr/src/info.rs` 之类）**不用再翻一遍**——需要确认就打开本仓库文档，省下的时间用来做谱。
 - **每次实质改动**：追加一条 `docs/00-learning-log.md`，同步相关文档，再 commit。提交信息中文、一句话说清改了什么/为什么。
 - **别动用户的数据**：`examples/minimal/song.wav`、编辑器里未保存的谱面、`frames/` 下的截图都别删。
 - **`mods/` 与 `tools/` 一一对应**：加 op 就同步 `docs/07-rpen-bridge/02-ops.md` 与 `mods/rpen-bridge/README.md`。

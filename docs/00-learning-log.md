@@ -416,6 +416,30 @@
 
 ---
 
+## 2026-12-26（补记：按主人要求收回的三件事）
+### 被主人纠正的点
+- **重复调研**：交付 zip 的结构在技能里本来就有（`tools/package_chart.sh` 的注释 + 用法已经写死"平铺、
+  `info.yml` 在根目录"），这次却又去翻 Phira 上游源码（`prpr/src/info.rs`）重证一遍。**已写进 AGENTS §5：
+  别重复调研已有结论，省下的时间用来做谱。**
+- **不该在电脑上装 Phira**：电脑上玩着不好玩，主人用移动端自己体验。→ 删掉 `phira-desktop/` 与下载的 43MB 压缩包；
+  电脑上**不做桌面端实机验收**。
+- **验收口径改为编辑器**：`shots --preview` 看构图、顶栏「渲染」出 MP4 看动效、`validate` / `diagnose` 看结构；
+  `exports/` 的 zip 打出来交给主人自己在手机上导，反馈问题再按对照表查。
+
+### 同步改动
+- `docs/08-editor-authoring/03-agent-driven.md`：第 5 节加"动效渲视频"，第 8 节从"导入 Phira 实玩"改成"交包 + 责任交接"。
+- `docs/09-delivery/00-phira-package.md`：删掉桌面端安装/操作，保留包结构与失败对照，补"为什么不在电脑上验"。
+- `AGENTS.md` / `README.md` / `SKILL.md` / `docs/00-map.md`：目录树去掉 `phira-desktop`，交付与验收口径统一。
+
+### 补验
+- `setfile "#file-input" chart.json song.wav` 一起给：`cmd audio_sources` 返回 `{"id":"original","name":"原音频"}`，
+  **音频绑上了**。之前挂在"未复验"的这一项可以结了。
+
+### 未解 / 下一步
+- [ ] 手机端第一次真实导入的结果（有没有黑屏/无音/偏移）还没拿到，拿到后回填本文件。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

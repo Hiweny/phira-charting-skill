@@ -1,11 +1,12 @@
 # 00 · 交付：能被 Phira 直接导入的 zip
 
-> 结论先给：**平铺 zip**（`info.yml` + `chart.json` + 音频 + 曲绘 全在根目录，不套文件夹）就能导入 Phira。
-> 本文的格式结论来自源码 + 本机实测（Phira v0.8.3 桌面端，2026-12-26）。
+> **修订（2026-12-26，按主人要求）**：不再在电脑上装 Phira。
+> 电脑上的验收一律在**编辑器里**做（预览 + 渲染视频）；zip 的作用是给主人**导到他自己的手机上玩**。
+> 包结构结论保留（它本来就在 `tools/package_chart.sh` 里，这次只是确认并补了 Windows 版脚本）。
 
 ---
 
-## 1. 包内结构（就这四类文件）
+## 1. 包内结构（平铺，不套文件夹）
 
 ```
 曲名.zip
@@ -15,12 +16,10 @@
 └── illustration.png  ← 曲绘（info.yml 里 illustration 指向它）
 ```
 
-- **不能再套一层 `曲名/` 文件夹**。
-- 文件名随便叫，只要 `info.yml` 里的 `chart` / `music` / `illustration` 三个字段和实际文件同名。
-- 谱面里额外引用的贴图、音效，跟 `chart.json` 一起平铺进去即可（`pack_phira.py` 会把目录里除备份外的文件都打进去）。
-
-依据：`prpr` 的 `ChartInfo`（`prpr/src/info.rs`）就是按"目录 + 三个路径字段"取文件的，
-`chart` 默认 `chart.json`、`music` 默认 `song.mp3`、`illustration` 默认 `background.png`。
+- 文件名随便叫，只要 `info.yml` 的 `chart` / `music` / `illustration` 三个字段和实际文件同名。
+- 谱面额外引用的贴图、音效，跟 `chart.json` 一起平铺进去。
+- **这个格式不是新结论**：`tools/package_chart.sh` 一直是按它写的（`info.yml` 必须在工程根、平铺打包）。
+  `tools/pack_phira.py` 只是同一套逻辑的 Windows 版（本机没有 bash）。
 
 ---
 
@@ -28,13 +27,13 @@
 
 ```yaml
 name: "曲名"
-difficulty: 12.0          # 数值难度，Phira 排序/评级用
-level: "IN 12"            # 显示用的难度标签
+difficulty: 12.0          # 数值难度
+level: "IN 12"            # 显示用难度标签
 charter: "谱师名"
 composer: "作曲"
 illustrator: "曲绘作者"
 chart: chart.json
-format: rpe               # 明确写 rpe（RPE JSON）
+format: rpe               # rpe / pec / pgr / pbc，我们用 rpe
 music: song.mp3
 illustration: illustration.png
 previewStart: 0.0
@@ -45,9 +44,8 @@ offset: 0
 intro: ""
 ```
 
-- `format` 支持 `rpe` / `pec` / `pgr` / `pbc`，我们用 `rpe`。
-- 其余字段（`tags`、`tip`、`unlockVideo`、`useAttachUiFix` 等）都可以不写，缺省有默认值。
-- **`offset` 别乱填**：它是音频与谱面的整体偏移（毫秒），错了整首偏。
+- `offset` 是整体偏移（毫秒），错了整首偏，**别乱填**。
+- `tags`、`tip`、`unlockVideo` 之类的字段可以不写。
 
 ---
 
@@ -57,76 +55,52 @@ intro: ""
 cd D:\nothing\phira制谱项目\phira-charting-skill
 python tools\pack_phira.py ..\charts\曲名-IN12 --out ..\exports\曲名-IN12.zip
 
-# dump 时没带素材也能在这一步补：会拷进工程目录并同步 info.yml 的文件名
+# dump 时没带素材也能在这一步补（会拷进工程目录并同步 info.yml 文件名）
 python tools\pack_phira.py ..\charts\曲名-IN12 --song ..\assets\songs\曲名.mp3 --illustration ..\assets\illustrations\曲名.png --out ..\exports\曲名-IN12.zip
 ```
 
-脚本会先卡三件事再打包：
+打包前会卡三件事：
 
 | 检查 | 不通过的意思 |
 |---|---|
 | 有 `info.yml` | 还没 `dump` 过 |
-| `chart.json` 合法 JSON 且 `judgeLineList` 非空 | 空谱，Phira 打开是黑屏 |
-| `music` / `illustration` 指向的文件存在 | 打包出来会没声/没图（`--allow-missing` 可强打，仅供调试） |
-
-老脚本 `tools/package_chart.sh` 是 bash 的（本机没有 bash），逻辑一样，Windows 上用 Python 这版。
+| `chart.json` 合法且 `judgeLineList` 非空 | 空谱，导入后黑屏 |
+| `music` / `illustration` 文件存在 | 会没声/没图（`--allow-missing` 可强打，仅调试） |
 
 ---
 
-## 4. 导入 Phira（桌面端）
+## 4. 交付给主人：他自己在手机上导
 
-1. 开 `D:\nothing\phira制谱项目\phira-desktop\Phira-windows-x86_64-v0.8.3\phira-main.exe`（免安装，解压即用）。
-2. 主菜单 **游玩** → **谱面库** → 右上角 **+**。
-3. 文件对话框里选 `exports\曲名-IN12.zip`（也可以直接把 zip 路径粘进「文件名」框）。
-4. 回到列表，`本地` 分类里出现这张谱，点开 → 右下播放键开打。
+1. 把 `exports\曲名-IN12.zip` 传到手机（微信文件传输 / 数据线都行）。
+2. Phira → 谱面库 → 右上角 `+` → 选这个 zip。
+3. 进「本地」→ 点开 → 玩。
 
-### 实测记录（2026-12-26，Phira v0.8.3 x86_64）
-
-| 步骤 | 结果 |
-|---|---|
-| 平铺 zip（`examples/minimal`）拖进「谱面库 → +」 | 列表出现 `Minimal Demo`，标签 `IN 1` |
-| 点开谱面 | 显示曲名、`Chart Maid`、`Cover Maid`，曲绘区空白（示例图是 1×1 占位） |
-| 播放 | 进游戏 → 跑完 → 结算页：`MAX COMBO 0/18`、`MISS 17`、`误差 +243ms`、`UNRATED` |
-
-**结论**：文件结构、`info.yml` 解析、音频/谱面载入、判定流程全部通过。
-没操作所以全 MISS，属正常；`+243ms` 是示例谱 `offset: 0` 与我机器延迟的差，不是格式问题。
+**这一步是主人的活，不是 agent 的活。** agent 不要为了"验证导入"在电脑上装 Phira——
+包结构由 `pack_phira.py` 的检查保证，演出效果由编辑器验收保证。
 
 ---
 
-## 5. 导入失败对照表
+## 5. 导入失败对照表（主人反馈时按这个查）
 
 | 现象 | 大概率原因 | 修法 |
 |---|---|---|
-| 列表里没这张谱 | zip 里套了文件夹 / 没有 `info.yml` | 解开 zip 看一眼，文件必须都在根目录 |
-| 有卡片，点开黑屏 | 谱面没判定线 / `chart` 字段名不对 | `pack_phira.py` 已经会拦前一种；后一种对照 `info.yml` |
-| 有画面没声音 | `music` 指向的文件不在包里，或格式不被支持 | 用 mp3/ogg；wav 也行但体积大 |
+| 列表里没这张谱 | zip 里套了文件夹 / 没有 `info.yml` | 解开 zip 看，文件必须都在根目录 |
+| 有卡片，点开黑屏 | 谱面没判定线 / `chart` 字段名不对 | 重新 `pack_phira.py`（它拦前一种） |
+| 有画面没声音 | `music` 指向的文件不在包里 | 确认包内有音频，重打 |
 | 曲绘空白 | `illustration` 缺失 / 图太小 | 放 ≥1280px 的 png/jpg |
-| 打起来整体偏 | `offset` 不对 | 用编辑器波形对 offset，改 `info.yml` 的 `offset` 重打 |
-| 判定线纹丝不动 / 特效消失 | 用了 Phira 不认的新特性（噪域、shader、部分 Next 专有字段） | 编辑器「谱面检查」把兼容目标切到 **Phira** 再导出 |
+| 打起来整体偏 | `offset` 不对 | 用编辑器波形对 offset，改 `info.yml` 重打 |
+| 判定线不动 / 特效消失 | 用了 Phira 不认的新特性（噪域、shader 等） | 编辑器「谱面检查」把目标切到 **Phira** 再修 |
 
-> **兼容性口径**：Re:PhiEdit Next 支持的新特性（噪域、着色器、PEZ 的 `info.txt`）是给原 RPE 用的。
-> 目标平台是 Phira 时，以"能过 Phira 的检查 + 能在 Phira 里跑完"为准，别拿编辑器的预览画面当最终效果。
-
----
-
-## 6. 需不需要装 Phira（结论）
-
-**需要，但它只当"最后一关"。**
-
-- 编辑器是**制作端**，预览不等于真机：皮肤、打击特效、判定手感、帧率都只有 Phira 本体说了算。
-- Phira 桌面端 43MB、免安装、不吃配置，装一次长期用。
-- 但它**不能代替编辑器**：它没有制谱能力，只能看和打。
-
-分工：`编辑器` 里做完 + 自己截图验收 → `pack_phira.py` 出 zip → `Phira` 里导入打一遍 → 有味道问题回编辑器改。
+> 兼容性口径：编辑器支持的新特性是给原 RPE 用的。目标平台是 Phira 时，
+> 以"谱面检查 → 目标 Phira 无错误"为准，别拿编辑器预览画面当最终效果。
 
 ---
 
-## 7. 桌面端怎么操作
+## 6. 为什么不在电脑上验（结论，别再改）
 
-- **用鼠标打**：桌面端把鼠标当手指——点击 = Tap，按住拖动 = Drag，快速划过 = Flick。
-  没有 PC 音游那种"键位映射"，键盘只用于界面（退出/暂停一类）。
-- 界面全部鼠标点选：主菜单 → 游玩 → 谱面库；谱面卡片点开是详情页，右下角播放键开打。
-- 谱面库右上角 `+` 是导入，搜索/排序/收藏都在同一行。
-- 结算页会给准度、误差、RKS 变化，**验收重点看 MISS 分布和误差**。
-
-> 打真谱（判定手感、难度）建议仍在手机/平板上做——桌面鼠标的手感和触屏差得远，桌面端只用来验"能不能导入、能不能跑完"。
+- 主人已经明确：**电脑上玩 Phira 不好玩**，他用自己的移动端体验；验收看编辑器就够。
+- 所以电脑上**不装 Phira**、不下载桌面端、不做桌面端实机验收。
+- 编辑器侧的验收手段（够用）：
+  - `shots --beats ... --preview` 批量定点截图（看构图、遮挡、落点）；
+  - 顶栏「渲染」出 MP4（看动效、节奏、甩线时机——截图看不出弧度，视频可以）；
+  - `cmd diagnose` / `validate`（结构与越界检查）。

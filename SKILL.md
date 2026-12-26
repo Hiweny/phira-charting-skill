@@ -62,10 +62,11 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 
 - 流程与判据（含"验收五问"、打断协议、时间预算）：[`docs/08-editor-authoring/03-agent-driven.md`](docs/08-editor-authoring/03-agent-driven.md)
 - 怎么让谱有味道（段落模板、层叠/缓动/镜头感、仿精品谱四步法）：[`docs/08-editor-authoring/04-choreography.md`](docs/08-editor-authoring/04-choreography.md)
-- 出包与实机验收（zip 结构、`info.yml` 字段、失败对照）：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)
+- 出包与交付（zip 结构、`info.yml` 字段、主人手机导入、失败对照）：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)
 
 **交付口径**：给主人的最终产物是**平铺 zip**（`info.yml` + `chart.json` + 音频 + 曲绘，全在根目录），
-能被他直接「Phira → 谱面库 → +」导入游玩；不是 PEZ，也不是编辑器库里的项目。
+他自己在手机上「Phira → 谱面库 → +」导入游玩；不是 PEZ，也不是编辑器库里的项目。
+**验收只在编辑器里做**（`shots` 截图 + 顶栏「渲染」视频），电脑上不装 Phira。
 
 ---
 
