@@ -512,6 +512,18 @@
 
 ---
 
+## 2026-12-26（补记 6：副歌推镜 + 抓到 api.event 的致命坑）
+- **重大坑**：`api.event(start, end, startBeat, endBeat, easing)` 的第 3/4 参数是**绝对拍**，我一直按「起始拍 + 时长」写，
+  结果 `endBeat < startBeat`，所有判定线运动被静默丢弃（`script` 仍返回 `ok: true`）。
+  A2 的上抬、B2 的放大、C1 的推镜全都没生效，只有音符是真写进去了。
+  → 已写进 [`07-rpen-bridge/02-ops.md`](07-rpen-bridge/02-ops.md) 第 5 条：**写完线事件必须截图验收，不能只看 ok**。
+- `event_shake` 必填 `line/track/start/duration/amplitude/cycles/decayEasing`，且区间内不能有跨边界事件；
+  有既有事件时改用 script 铺 1/8 拍高频小事件（本谱 136–140 拍 32 个事件 + 衰减）。
+- `api.event` 的 beat 也要 `[整拍,分子,分母]` 三元组，数字会报 `endTime 必须是整数三元组`。
+- 谱面进度：A1/A2/B1/B2/C1 完成，**250 notes / 46 事件**；副歌推镜 1.45、上抬 -150、歪 -4° 已在画面里看到。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

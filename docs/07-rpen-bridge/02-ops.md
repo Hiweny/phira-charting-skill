@@ -59,6 +59,16 @@ Library\blobs\<sha256(文件内容)>                          ← 真正的文�
    再 `cmd ui_action {"handle":"control_xxx","action":"click"}` 关掉；`ui_action` 的 `key` 动作也要 handle，不能直接发键。
 4. **FLAC 能进编辑器**：28MB 的 44.1k/16bit flac 导入后顶栏显示 `00:00/243.80s`，可直接制谱；
    只有 `status` 的 `seconds` 可能滞后为 0，看顶栏时间轴更准。
+5. **`api.event(start, end, startBeat, endBeat, easing)` 的第 3、4 个参数是绝对拍，不是时长**。
+   写成 `(from, to, startBeat, duration)` 时 `endBeat < startBeat`，事件被丢弃——画面一动不动，但 `script` 照样返回 `ok: true`。
+   这个坑害了一整轮：判定线「上抬 60」「推镜 1.45」全部没生效，看截图才发现线还在中间。
+   **写完线事件必须 `shots` 看一眼**，别信 `ok`。
+6. **`event_shake` 的必填参数**：`line` / `track`（只能是 `moveXEvents|moveYEvents|rotateEvents`）/ `start` / `duration` /
+   `amplitude` / `cycles` / `decayEasing`；而且**目标区间内不能有跨边界事件**（会报
+   `现有事件跨越生成区间边界，请先拆分该事件`）。有既有事件时，直接在 `script` 里铺高频小事件更省事：
+   每 1/8 拍一个 ±amplitude×(1-i/n) 的 `api.event`，末端回 0。
+7. **`api.event` 的 beat 参数也要三元组**：数字会被判 `endTime 必须是整数三元组`。写个 `at(beat)` 把小数拍换成
+   `[整拍, 分子, 16]` 再用。
 
 ## 只读
 
