@@ -6,7 +6,7 @@
     "zh-CN": "本地 Agent 桥",
     "en-US": "Local Agent Bridge"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "zh-CN": "Hiweny",
     "en-US": "Hiweny"
@@ -27,6 +27,18 @@
       "description": {
         "zh-CN": "左下角显示桥接状态与最近一次操作，可从角标暂停接入。",
         "en-US": "Shows bridge state and the last operation in the corner; pause access from there."
+      },
+      "default": true
+    },
+    "show-hud": {
+      "type": "boolean",
+      "label": {
+        "zh-CN": "显示操作看板",
+        "en-US": "Show activity HUD"
+      },
+      "description": {
+        "zh-CN": "右上角显示 agent 正在执行的操作、耗时与最近五条记录，写操作时画面边框会闪一下，便于旁观。",
+        "en-US": "Shows the running operation, its result and the last five entries in the top-right corner; the canvas border flashes on writes."
       },
       "default": true
     },

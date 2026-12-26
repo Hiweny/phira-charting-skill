@@ -27,7 +27,18 @@
 | 曲绘 | `assets/illustrations/曲名.png` | 建议 ≥1280px；没有就先留空，Phira 会显示底色 |
 | 工程 | `charts/曲名-IN12/` | 目录名带难度，方便一张曲子做多个难度 |
 
-**素材一条命令备齐**（音频无损 + 封面裁好的曲绘 + 歌词）：
+## 3. 开谱前先定两件事：BPM 与预览比例
+
+- **BPM/offset**：`python tools\analyze_music.py <音频> -o analysis.json` 先看个大概，再用网格拟合收相位；
+  Love Faces 的教训是 librosa 报 123.05、实际按 120 收（周期 0.5004s）。
+- **预览比例**：编辑器默认 `1.5`（3:2），跟 Phira 的 16:9 不一样，不切会在截图里看着"扁"。
+  设置 → 预览 → **预览比例** 选 `16:9`；`info.yml` 里同时写 `aspectRatio: 1.7777778`。
+  程序化改法：`ui_inspect` 找到 label 为「预览比例」的 `select` 句柄 →
+  `cmd '{"name":"ui_action","args":{"handle":"control_xxx","action":"set","value":"16:9"}}'`。
+  > 注意：设置面板的「完成」按钮不在 `ui_inspect` 的列表里（180 个控件里没有它），
+  > 改完比例让主人点一下收面板，或者干脆别开面板、只改 select。
+
+## 3.1 素材一条命令备齐
 
 ```powershell
 python tools\fetch_music.py "曲名" --artist "作者" --out ..\assets\songs `

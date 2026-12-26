@@ -449,18 +449,97 @@ export function createBridge(api) {
     },
   };
 
+  /* ---- 操作看板：让主人一眼看到 agent 正在干什么 ---- */
+  let hud = null;
+  let hudTimer = null;
+  const hudLog = [];
+
+  const hudEnsure = () => {
+    if (!api.settings.get('show-hud')) return null;
+    if (hud) return hud;
+    hud = document.createElement('div');
+    hud.dataset.modInteractive = 'true';
+    hud.style.cssText = 'position:fixed;right:12px;top:56px;z-index:61;width:236px;' +
+      'padding:8px 10px;border-radius:9px;background:rgba(16,17,22,.86);color:#e6e6ee;' +
+      'font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;' +
+      'border:1px solid rgba(120,255,200,.18);box-shadow:0 6px 22px rgba(0,0,0,.35);' +
+      'backdrop-filter:blur(8px);user-select:none;transition:opacity .18s';
+    hud.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+      '<span style="color:#7bffc8;letter-spacing:.08em">AGENT</span>' +
+      '<span data-hud-time style="color:#8b8b99"></span></div>' +
+      '<div data-hud-op style="color:#fff;font-weight:600;margin-bottom:2px">待命</div>' +
+      '<div data-hud-detail style="color:#a9a9b8;word-break:break-all;min-height:14px"></div>' +
+      '<div data-hud-bar style="height:2px;margin:6px 0 5px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden">' +
+      '<i style="display:block;height:100%;width:0;background:#7bffc8;transition:width .2s"></i></div>' +
+      '<div data-hud-log style="color:#8f8f9e;font-size:10px;max-height:66px;overflow:hidden"></div>';
+    api.mount(hud);
+    api.dispose(() => hud?.remove());
+    return hud;
+  };
+
+  const hudPaint = (op, detail, tone = '#7bffc8') => {
+    const node = hudEnsure();
+    if (!node) return;
+    const bar = node.querySelector('[data-hud-bar] i');
+    node.querySelector('[data-hud-time]').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    node.querySelector('[data-hud-op]').textContent = op;
+    node.querySelector('[data-hud-op]').style.color = tone;
+    node.querySelector('[data-hud-detail]').textContent = detail || '';
+    if (bar) bar.style.width = '38%';
+    node.querySelector('[data-hud-log]').innerHTML = hudLog.slice(-5).map(line => '· ' + line).join('<br>');
+    node.style.opacity = '1';
+  };
+
+  const hudIdle = () => {
+    const bar = hud?.querySelector('[data-hud-bar] i');
+    if (bar) bar.style.width = '100%';
+    if (hudTimer) clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => { if (hud) hud.style.opacity = '0.55'; }, 2200);
+  };
+
+  const hudFlash = ok => {
+    const frame = document.createElement('div');
+    frame.style.cssText = 'position:fixed;inset:0;z-index:59;pointer-events:none;' +
+      `box-shadow:inset 0 0 0 2px ${ok ? 'rgba(123,255,200,.55)' : 'rgba(255,110,110,.6)'};` +
+      'opacity:1;transition:opacity .5s';
+    api.mount(frame);
+    requestAnimationFrame(() => { frame.style.opacity = '0'; });
+    setTimeout(() => frame.remove(), 620);
+  };
+
+  const hudSummary = value => {
+    if (!value || typeof value !== 'object') return String(value ?? '').slice(0, 48);
+    if (typeof value.notes === 'number') return `notes ${value.notes}`;
+    if (value.ok && value.revision !== undefined) return `ok · rev ${value.revision}`;
+    if (value.ok) return 'ok';
+    return JSON.stringify(value).slice(0, 48);
+  };
+
   const call = async (op, args = {}) => {
     const handler = ops[op];
     if (!handler) throw new Error(`未知操作: ${op}（可用：${Object.keys(ops).join(', ')}）`);
     if (paused && op !== 'ping' && op !== 'status' && op !== 'pauseBridge') throw new Error('桥接已被暂停');
+    const quiet = op === 'status' || op === 'ping';
+    if (!quiet) hudPaint(op, JSON.stringify(args ?? {}).slice(0, 56));
+    const started = performance.now();
     try {
       const value = await handler(args ?? {});
       lastOp = op;
       updateChip(`${op} ✓`);
+      if (!quiet) {
+        hudLog.push(`${op} ✓ ${hudSummary(value)}`);
+        hudPaint(`${op} ✓`, hudSummary(value));
+        hudIdle();
+        hudFlash(true);
+      }
       if (op !== 'status' && op !== 'ping' && op !== 'get' && op !== 'query') await settle();
       return value;
     } catch (error) {
       updateChip(`${op} ✗`);
+      hudLog.push(`${op} ✗ ${String(error.message || error).slice(0, 40)}`);
+      hudPaint(`${op} ✗`, String(error.message || error).slice(0, 60), '#ff6e6e');
+      hudIdle();
+      hudFlash(false);
       throw error;
     }
   };
