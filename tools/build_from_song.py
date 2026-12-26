@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "phira-charting
 
 from chart_builder import Chart, event  # noqa: E402
 from patterns import motif_x, section_motif, dedupe_and_limit_jumps  # noqa: E402
+from phrase_engine import plan_phrases, summary as phrase_summary  # noqa: E402
 import geometry as geo  # noqa: E402
 
 
@@ -42,6 +43,11 @@ def build(args):
     duration = analysis["duration_seconds"]
     sections = sections_from(analysis, bpm)
     total = beat_at(duration, bpm)
+    planner = getattr(args, "planner", "fixed")
+    phrase_plans = plan_phrases(analysis, bpm) if planner == "onset" else []
+    phrases_by_section = {}
+    for phrase in phrase_plans:
+        phrases_by_section.setdefault(phrase["section"], []).append(phrase)
 
     chart = Chart(bpm=bpm, song=args.song, name=args.name, charter="雨檐",
                   level=args.level, difficulty=float(args.level.split()[-1]), duration=duration)
@@ -93,6 +99,32 @@ def build(args):
                 geo.spin(orbits[1], start, min(end, start + 8), turns=2)
         else:
             geo.orbit(orbits[0], start, end, cx=-120, cy=40, radius=280, samples=32, turns=2)
+        if planner == "onset":
+            # v2：每个 8 拍先有计划，再物化成 note。真实 onset 与网格补点均可在 phrase-plan 中审计。
+            for phrase in phrases_by_section.get(index, []):
+                mirror = phrase["index"] % 2 == 1
+                primary = play_lines[phrase["primary_line"]]
+                for j, item in enumerate(phrase["notes"]):
+                    b = item["beat"]
+                    x = motif_x(phrase["motif"], j, phrase["index"], mirror)
+                    # 一句 mainly 留在一条载线，句尾 1/4 才交接，避免无引导地每键换线。
+                    line = primary if j < max(1, len(phrase["notes"]) * 3 // 4) else play_lines[(phrase["primary_line"] + 1) % 3]
+                    above = -1 if line is right else 1
+                    kind = item["kind"]
+                    if kind == "hold":
+                        line.hold(b, b + item.get("duration", 1.0), x, above=above)
+                    elif kind == "flick":
+                        line.flick(b, x, above=above)
+                    elif kind == "drag":
+                        line.add_note(4, b, None, x, above=above)
+                    elif high and item["accent"] and j > 0 and j % 8 == 0:
+                        # 只给少量重音双押，不把每个鼓 onset 都放大。
+                        main.tap(b, -184 if not mirror else 184)
+                        main.tap(b, 184 if not mirror else -184)
+                    else:
+                        line.tap(b, x, above=above)
+            continue
+
         step = 0.25 if high else (0.5 if energy == "mid" else 1.0)
         i = 0
         b = math.ceil(start)  # 对齐整拍网格，否则小数段起点会让"每 4 拍双押"永远不触发
@@ -140,6 +172,7 @@ def build(args):
             note["size"] = 0.5 if line is not main else 1
             note["alpha"] = 255
             note["speed"] = 1
+    chart.phrase_plans = phrase_plans
     return chart
 
 
@@ -158,6 +191,8 @@ def main():
     parser.add_argument("--level", default="IN 13")
     parser.add_argument("--out", required=True)
     parser.add_argument("--style", default="starburst")
+    parser.add_argument("--planner", choices=("fixed", "onset"), default="fixed",
+                        help="fixed=保留旧网格路线；onset=8拍乐句计划+真实 onset 量化")
     args = parser.parse_args()
 
     chart = build(args)
@@ -166,6 +201,13 @@ def main():
     info = os.path.join(args.out, "info.yml")
     chart.save_info(info)
     fix_info(info, args.song)
+    if args.planner == "onset":
+        from phrase_engine import markdown
+        with open(os.path.join(args.out, "phrase-plan.json"), "w", encoding="utf-8") as f:
+            json.dump({"summary": phrase_summary(chart.phrase_plans), "phrases": chart.phrase_plans}, f, ensure_ascii=False, indent=2)
+        with open(os.path.join(args.out, "phrase-plan.md"), "w", encoding="utf-8") as f:
+            f.write(markdown(chart.phrase_plans))
+        print("planner", phrase_summary(chart.phrase_plans))
     print("lines", len(chart.lines), "notes", sum(len(line.notes) for line in chart.lines), "out", args.out)
 
 

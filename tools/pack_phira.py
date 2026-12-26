@@ -139,15 +139,35 @@ def main() -> int:
     out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    # 平铺：zip 根目录直接放 info.yml / chart.json / 素材
-    extras = sorted(
-        p for p in root.iterdir()
-        if p.is_file()
-        and p.name not in {"info.yml"}
-        and not p.name.startswith(".")
-        and not p.name.lower().endswith(SKIP_SUFFIX)
-        and p.name != out.name
-    )
+    # 平铺：只打 info、chart 和实际被引用的资源；研究报告/分析JSON/双手台账不进游戏包。
+    available = {p.name: p for p in root.iterdir() if p.is_file() and not p.name.startswith(".")}
+    selected = {info_path.name, chart_name}
+    for name in (music, illustration):
+        if name in available:
+            selected.add(name)
+
+    extra_path = root / "extra.json"
+    documents = [info, chart]
+    if extra_path.is_file():
+        try:
+            documents.append(json.loads(extra_path.read_text(encoding="utf-8")))
+            selected.add("extra.json")
+        except Exception:
+            # 校验脚本会报告 extra 的问题；打包器仍保留它，避免静默丢特效。
+            selected.add("extra.json")
+
+    def collect_refs(value):
+        if isinstance(value, dict):
+            for child in value.values():
+                collect_refs(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect_refs(child)
+        elif isinstance(value, str) and value in available:
+            selected.add(value)
+
+    collect_refs(documents)
+    extras = [available[name] for name in sorted(selected) if name != "info.yml"]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.write(info_path, "info.yml")
         for path in extras:
