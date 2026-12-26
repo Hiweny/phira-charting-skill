@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""8 拍乐句计划：先把 onset 量化成候选，再决定取舍、重音和键型。
+"""8 拍乐句计划：先按网格组织候选，再保留原始 onset 微小时值。
 
-不负责判断“采的是哪种乐器”。没有分轨证据时只使用 pulse/accent/mixed。
+网格 beat 负责乐句、重音和手型；raw_beat 负责最终落音，避免“来源是 onset”
+却因为全部吸到 1/4 拍而仍然不同步。没有分轨证据时只使用 pulse/accent/mixed。
 每个 note 都保留 origin：onset / drum+onset / grid-fill，便于审计生成器是否只铺网格。
 """
 import json
@@ -31,16 +32,23 @@ def _onset_slots(analysis, bpm, start, end):
             # 偏差过大的 onset 不硬吸到网格；留给后续人工/更细分网格。
             if abs(raw - b) > 0.18 or b < start or b >= end:
                 continue
-            row = slots.setdefault(b, {'beat': b, 'score': 0.0, 'sources': set(), 'raw_error': []})
+            row = slots.setdefault(b, {'beat': b, 'score': 0.0, 'sources': set(), 'raw_error': [], 'raw_by_source': {}})
             row['score'] += weight
             row['sources'].add(source)
             row['raw_error'].append(abs(raw - b))
+            row['raw_by_source'].setdefault(source, []).append(raw)
     out = []
     for b, row in slots.items():
         # 正拍只加很小的优先级，防止网格压过真正的 onset 强度。
         downbeat = abs(b - round(b)) < 1e-6
         score = row['score'] + (0.12 if downbeat else 0)
-        out.append({'beat': b, 'score': score, 'sources': sorted(row['sources']),
+        # 同一个网格槽可能有两个不同真实 onset，不能取平均造出“都不在声音上”的第三时刻。
+        # 有默认 onset 时优先它（sync_check 也以此核对），否则使用鼓 onset 中最靠网格的一颗。
+        candidates_raw = row['raw_by_source'].get('onset') or row['raw_by_source'].get('drum')
+        raw_beat = min(candidates_raw, key=lambda raw: abs(raw - b))
+        out.append({'beat': b, 'raw_beat': raw_beat,
+                    'micro_offset_beats': raw_beat - b,
+                    'score': score, 'sources': sorted(row['sources']),
                     'origin': '+'.join(sorted(row['sources'])),
                     'accent': bool(downbeat or score >= 2.4),
                     'quantize_error_beats': round(max(row['raw_error']), 4)})
@@ -67,6 +75,7 @@ def plan_phrases(analysis, bpm):
         raise ValueError('analysis.json 缺少完整 default_times/drum_times；请用当前 analyze_music.py 重新分析，不能用前 20 个 sample 假装全曲 onset')
     phrases = []
     phrase_index = 0
+    low_run_pos = 0
     for section_index, sec_start, sec_end, energy in _sections(analysis, bpm):
         start = math.ceil(sec_start)
         while start < sec_end - 0.5:
@@ -97,6 +106,16 @@ def plan_phrases(analysis, bpm):
                     n['kind'] = 'drag'
                 notes.append(n)
 
+            # 低能连续句采用“写一句、留一句”：完整 8 拍留白，而不是把每句都填满后再降 NPS。
+            # rest 保留被抑制的候选数，便于审计音乐选择，不会静默丢 onset。
+            if energy == 'low':
+                rest = low_run_pos % 2 == 0
+                low_run_pos += 1
+            else:
+                rest = False
+                low_run_pos = 0
+            suppressed = len(notes) if rest else 0
+
             phrases.append({
                 'index': phrase_index, 'section': section_index,
                 'start': start, 'end': end, 'energy': energy,
@@ -105,7 +124,8 @@ def plan_phrases(analysis, bpm):
                 'primary_line': phrase_index % 3,
                 'focus': ('expand' if energy == 'high' else 'hold-and-release' if energy == 'low' else 'travel'),
                 'rhythm_source': 'mixed' if any(len(n['sources']) > 1 for n in notes) else 'pulse',
-                'notes': notes,
+                'rest': rest, 'rest_notes_suppressed': suppressed,
+                'notes': [] if rest else notes,
             })
             phrase_index += 1
             start = end
@@ -120,13 +140,16 @@ def summary(phrases):
         origins[n['origin']] = origins.get(n['origin'], 0) + 1
         kinds[n['kind']] = kinds.get(n['kind'], 0) + 1
     return {'phrases': len(phrases), 'notes': len(notes), 'origins': origins, 'kinds': kinds,
+            'rest_phrases': sum(bool(p.get('rest')) for p in phrases),
+            'rest_notes_suppressed': sum(p.get('rest_notes_suppressed', 0) for p in phrases),
             'onset_ratio': round(sum(v for k, v in origins.items() if k != 'grid-fill') / max(1, len(notes)), 4)}
 
 
 def markdown(phrases):
     s = summary(phrases)
     out = ['# 8 拍乐句计划', '',
-           f'- 乐句 {s["phrases"]}；计划音符 {s["notes"]}；onset 量化占比 {s["onset_ratio"]:.1%}',
+           f'- 乐句 {s["phrases"]}；计划音符 {s["notes"]}；onset 来源占比 {s["onset_ratio"]:.1%}',
+           f'- 完整留白乐句 {s["rest_phrases"]}；为留白抑制候选 {s["rest_notes_suppressed"]}',
            f'- 类型：{s["kinds"]}', f'- 来源：{s["origins"]}', '',
            '| # | 拍区间 | 能量 | 母题 | 主线 | notes | onset | grid-fill | 焦点 |',
            '|---:|---:|---|---|---:|---:|---:|---:|---|']

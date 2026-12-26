@@ -86,9 +86,11 @@ def main():
     # ---------- 1. 同步率 ----------
     if audio and os.path.exists(audio):
         y, sr = librosa.load(audio, sr=22050, mono=True)
-        oenv = librosa.onset.onset_strength(y=y, sr=sr, hop_length=256)
+        # 与 analyze_music.detect_onsets 使用同一套标准：aggregate=median、hop=512、backtrack=True。
+        # 旧版这里用 hop=256/backtrack=False，会把已按 analysis.json 精确落音的谱误报成不同步。
+        oenv = librosa.onset.onset_strength(y=y, sr=sr, hop_length=512, aggregate=np.median)
         onsets = np.array(sorted(librosa.onset.onset_detect(
-            onset_envelope=oenv, sr=sr, hop_length=256, units='time')))
+            onset_envelope=oenv, sr=sr, hop_length=512, backtrack=True, units='time')))
         ts = np.array([args.offset + b * per for b, _, _ in notes])
         devs = []
         for t in ts:
