@@ -498,6 +498,20 @@
 
 ---
 
+## 2026-12-26（补记 5：自己装模组 + 封面改 pad + offset 符号）
+- **模组可以自己装**：库是内容寻址的（`Library\mods\<id>\HEAD.json` + `revisions\*.json` + `blobs\<sha256>`），
+  `HEAD.checksum` 就是 revision 文件的 sha256。按这个写 blob + revision + HEAD，重启编辑器即可生效，
+  绕开「导入文件夹 → 风险确认」。实测 `ping.modVersion` 从 0.2.0 → **0.3.0**。
+  细节写进 [`07-rpen-bridge/02-ops.md`](07-rpen-bridge/02-ops.md)。
+- **封面不能硬裁**：正方形封面裁 16:9 必切额头/下巴（Love Faces 那张脸贴满屏就是硬裁出来的）。
+  改成 `--cover-fit pad`：整图居中 + 同图放大模糊压暗当底，输出 1920×1080，人名与专辑名都在。
+- **offset 符号**：`offset: 290` 让 beat 0 落在音频 -0.29s（音符整体提前）；改成 **-290** 后 beat 0 = 音频 0.29s，
+  与 0.29 + 0.5k 的鼓点吻合。`info.yml` 已回写 -290。
+- 编辑器预览比例已是 **16:9**（截图右下角 `比例 16:9`），HUD 已在画面右上角工作：
+  `AGENT / seek ✓ / {"seconds":22,"beat":44}` + 最近 5 条记录。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

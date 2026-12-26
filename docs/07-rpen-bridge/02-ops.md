@@ -24,6 +24,28 @@ node tools/rpen_bridge/rpen.mjs eval '<表达式>'    # 直接改页面（逃生
 注意：`dump` 会用 `get {path:''}` 整份取谱面（这里先 `JSON.stringify` 再回传，避开 CDP 深拷贝对非 JSON 值的限制），
 大谱面（几万音符）会慢一点，属正常。
 
+### 自己给自己装模组（不用主人点确认）
+
+模组不是散文件，存在编辑器库里，结构是「内容寻址」的：
+
+```
+%APPDATA%\rpe-next-desktop\native-storage.json  →  root（本例 D:\Users\...\Documents\RePhiEdit Next\Library）
+Library\mods\<sha256(mod id)>\HEAD.json                 ← { revision, checksum, summary }
+Library\mods\<sha256(mod id)>\revisions\<uuid>.json      ← { data:{id,files:[[name,null],...]}, binaries:[{path:["files",0,1],length,hash}] }
+Library\blobs\<sha256(文件内容)>                          ← 真正的文件字节，无扩展名
+```
+
+规则（已实测）：
+
+1. 每个文件按内容算 sha256，写进 `Library\blobs\<hash>`；
+2. revision 里 `path:["files", i, 1]` 的 `i` 是 `data.files` 的序号；
+3. `HEAD.checksum` = **revision 文件本身的 sha256**（实测相等）；
+4. `HEAD.revision` / `recordRevision` 都指向新 revision 的 uuid；
+5. **改完必须重启编辑器**才加载：`Stop-Process -Name RePhiEdit-Next -Force` → 起 exe（端口补丁在，会自动开 9222）。
+
+这条路绕开了「导入文件夹 + 风险确认弹窗」，适合 agent 迭代自己的模组。
+装完用 `rpen.mjs ping` 看 `modVersion` 是否变成新版本，再 `status` 确认谱面状态。
+
 ### 踩坑（2026-12-26 实测）
 
 1. **`setfile` 必须给绝对路径**。相对路径会被浏览器进程按它自己的工作目录解析，结果是

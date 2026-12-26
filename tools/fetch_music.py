@@ -185,10 +185,10 @@ def asset_url(kind: str, song_id: str) -> str:
     raise SystemExit(f"× {kind} 取不到：\n  " + "\n  ".join(errors))
 
 
-def save_cover(pic_url: str, out_dir: str, name: str, ratio: str, width: int) -> str:
+def save_cover(pic_url: str, out_dir: str, name: str, ratio: str, width: int, fit: str = "pad") -> str:
     from io import BytesIO
 
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
     if not pic_url:
         raise SystemExit("× 这首没有 album.picUrl，拉不到封面")
@@ -199,14 +199,30 @@ def save_cover(pic_url: str, out_dir: str, name: str, ratio: str, width: int) ->
     want_w, want_h = (int(x) for x in ratio.split(":"))
     target = want_w / want_h
     width_px, height_px = image.size
-    if width_px / height_px > target:          # 太宽 → 裁两边
-        new_w = int(height_px * target)
-        left = (width_px - new_w) // 2
-        image = image.crop((left, 0, left + new_w, height_px))
-    else:                                       # 太高/正方 → 裁上下（居中偏上，人物脸通常在中间偏上）
-        new_h = int(width_px / target)
-        top = max(int((height_px - new_h) * 0.35), 0)
-        image = image.crop((0, top, width_px, top + new_h))
+
+    if fit == "crop":
+        if width_px / height_px > target:          # 太宽 → 裁两边
+            new_w = int(height_px * target)
+            left = (width_px - new_w) // 2
+            image = image.crop((left, 0, left + new_w, height_px))
+        else:                                       # 太高/正方 → 裁上下（从 35% 起，避开切头）
+            new_h = int(width_px / target)
+            top = max(int((height_px - new_h) * 0.35), 0)
+            image = image.crop((0, top, width_px, top + new_h))
+    else:
+        # pad：整张图完整放进去，空出来的部分用同图放大模糊当底，不切人脸
+        canvas_w = max(width, width_px)
+        canvas_h = int(canvas_w / target)
+        backdrop = image.resize((canvas_w, int(canvas_w / (width_px / height_px))), Image.LANCZOS)
+        top_crop = max((backdrop.height - canvas_h) // 2, 0)
+        backdrop = backdrop.crop((0, top_crop, canvas_w, top_crop + canvas_h))
+        backdrop = backdrop.filter(ImageFilter.GaussianBlur(24))
+        # 压暗一点，避免抢前景
+        backdrop = Image.eval(backdrop, lambda v: int(v * 0.55))
+        foreground = image.resize((int(canvas_h * width_px / height_px), canvas_h), Image.LANCZOS)
+        left = (canvas_w - foreground.width) // 2
+        backdrop.paste(foreground, (left, 0))
+        image = backdrop
 
     # 只缩不放：源图比目标小就保持原尺寸，避免放大发虚
     if image.width > width:
@@ -281,6 +297,8 @@ def main() -> int:
     parser.add_argument("--out", default=".", help="音频保存目录")
     parser.add_argument("--cover-dir", help="封面保存目录（给了就顺手把封面裁成谱面比例）")
     parser.add_argument("--cover-ratio", default="16:9", help="封面比例，默认 16:9（Phira 谱面默认）")
+    parser.add_argument("--cover-fit", default="pad", choices=("pad", "crop"),
+                        help="pad=整张图放进去、空处用模糊底（默认，不切人脸）；crop=硬裁")
     parser.add_argument("--cover-width", type=int, default=1920, help="封面目标宽度，默认 1920")
     parser.add_argument("--lrc-dir", help="歌词保存目录（给了就顺手下 .lrc）")
     parser.add_argument("--pick", type=int, default=0, help="手动指定候选序号（从 1 开始）")
@@ -293,7 +311,7 @@ def main() -> int:
         label = f"{artist} - {title}" if artist else title
         download(url, args.out, label)
         if args.cover_dir:
-            save_cover(meta.get("pic") or "", args.cover_dir, label, args.cover_ratio, args.cover_width)
+            save_cover(meta.get("pic") or "", args.cover_dir, label, args.cover_ratio, args.cover_width, args.cover_fit)
         if args.lrc_dir:
             save_lrc(song_id, args.lrc_dir, label)
         return 0
