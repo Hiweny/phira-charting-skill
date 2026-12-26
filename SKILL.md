@@ -314,6 +314,8 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 | `tools/sync_check.py` | **采音同步率 / 密度曲线 / 强弱结构 / 排键网格 四维体检** |
 | `tools/playability_check.py` | **可玩性 12 项**：出界/贴边/碰撞/多指/瞬移/可读/长条内嵌/撞键连打大跳 |
 | `tools/difficulty_predict.py` | **定数预测**（公式 + 25 谱标定） |
+| `tools/teardown.py` | **反向解剖**：每张谱的线角色、每 8 拍事件密度、单线旋转总量 |
+| `tools/geometry.py` | 几何积木：星芒/扫线/公转/利萨如/玫瑰线/边框 |
 | `tools/rpen_bridge/rpen.mjs` | **B 线入口**：CDP 驱动 RPE Next —— `status/get/patch/script/cmd/seek/shot/setfile` |
 | `tools/rpen_bridge/patch-upstream.ps1` | 编辑器升级覆盖 `main.cjs` 后，一条命令重打调试端口补丁 |
 | `mods/rpen-bridge/` | RPE Next 模组：把编辑器能力暴露成 `window.rpenBridge`（含 `cmd` 原生命令转发） |
