@@ -40,7 +40,7 @@ def sections_from(analysis, bpm):
 
 def build(args):
     analysis = json.load(open(args.analysis, encoding="utf-8"))
-    bpm = round(analysis["bpm"]["detected"], 2)
+    bpm = round(analysis["bpm"].get("static") or analysis["bpm"]["detected"], 2)
     duration = analysis["duration_seconds"]
     sections = sections_from(analysis, bpm)
     total = beat_at(duration, bpm)
@@ -84,6 +84,7 @@ def build(args):
         geo.pulse(line, 0, total, period=8, peak=90)
 
     labels = analysis.get("structure", {}).get("energy_labels", [])
+    last_emitted_b = None
     # 每个段落按能量选演出和键型母题；每隔 8 拍镜像一次，避免整段复读。
     for index, (name, start, end) in enumerate(sections):
         span = max(1.0, end - start)
@@ -93,7 +94,7 @@ def build(args):
         if high:
             if args.style == "starburst":
                 beats = [b for b in range(int(start), int(end), 4)]
-                geo.starburst(rays, start, beats, duration=0.45, alpha=170)
+                geo.starburst(rays, start, beats, duration=0.45, alpha=80)
                 geo.sweep(orbits[0], start, start + 4, -60, 60)
             else:
                 geo.orbit(orbits[0], start, end, cx=0, cy=0, radius=300, samples=48, turns=4)
@@ -101,7 +102,7 @@ def build(args):
         else:
             geo.orbit(orbits[0], start, end, cx=-120, cy=40, radius=280, samples=32, turns=2)
         if planner == "onset":
-            # v2：每个 8 拍先有计划，再物化成 note。真实 onset 与网格补点均可在 phrase-plan 中审计。
+            # v2：每个 8 拍先有计划，再物化成 note；每颗都可在 phrase-plan 中审计真实声音来源。
             for phrase in phrases_by_section.get(index, []):
                 mirror = phrase["index"] % 2 == 1
                 primary = play_lines[phrase["primary_line"]]
@@ -124,7 +125,8 @@ def build(args):
                         line.flick(b, x, above=above)
                     elif kind == "drag":
                         line.add_note(4, b, None, x, above=above)
-                    elif high and item["accent"] and j > 0 and j % (2 if cast_kind == "anchor" else 8) == 0:
+                    elif (high and item["accent"] and j > 0 and j % (2 if cast_kind == "anchor" else 8) == 0
+                          and (last_emitted_b is None or (b - last_emitted_b) * 60.0 / bpm >= 0.25)):
                         # 静态重音吸到计划正拍形成双押；运动线组保留 raw onset，用 Flick 强调。
                         if cast_kind == "anchor":
                             b = item["beat"]
@@ -139,6 +141,7 @@ def build(args):
                             line.flick(b, x, above=above)
                     else:
                         line.tap(b, x, above=above)
+                    last_emitted_b = b
             continue
 
         step = 0.25 if high else (0.5 if energy == "mid" else 1.0)
@@ -185,7 +188,7 @@ def build(args):
     for line in chart.lines:
         for note in line.notes:
             note["visibleTime"] = 999999
-            note["size"] = 0.75 if line.name.startswith("Cast-") else (0.5 if line is not main else 1)
+            note["size"] = 0.9 if line.name.startswith("Cast-") else 1.0
             note["alpha"] = 255
             note["speed"] = 1
     chart.phrase_plans = phrase_plans
@@ -208,7 +211,7 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--style", default="starburst")
     parser.add_argument("--planner", choices=("fixed", "onset"), default="fixed",
-                        help="fixed=保留旧网格路线；onset=8拍乐句计划+真实 onset 量化")
+                        help="fixed=保留旧网格路线；onset=8拍乐句计划+真实 onset 微小时值，不自动补 grid-fill")
     args = parser.parse_args()
 
     chart = build(args)

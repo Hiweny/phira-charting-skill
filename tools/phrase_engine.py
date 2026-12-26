@@ -29,8 +29,9 @@ def _onset_slots(analysis, bpm, start, end):
             if raw < start or raw >= end:
                 continue
             b = round(raw * 4) / 4
-            # 偏差过大的 onset 不硬吸到网格；留给后续人工/更细分网格。
-            if abs(raw - b) > 0.18 or b < start or b >= end:
+            # BPM 网格只负责组织乐句，不能拿它审查真实 onset 是否“够准”。
+            # 网格偏掉时仍然保留真实声音；quantize_error_beats 负责记录网格误差。
+            if b < start or b >= end:
                 continue
             row = slots.setdefault(b, {'beat': b, 'score': 0.0, 'sources': set(), 'raw_error': [], 'raw_by_source': {}})
             row['score'] += weight
@@ -87,9 +88,8 @@ def plan_phrases(analysis, bpm):
             if len(candidates) > cap:
                 chosen = sorted(candidates, key=lambda n: (-n['score'], n['beat']))[:cap]
                 candidates = sorted(chosen, key=lambda n: n['beat'])
-            minimum = {'high': 12, 'mid': 6, 'low': 2}.get(energy, 6)
-            if len(candidates) < minimum:
-                candidates = _fill_grid(start, end, energy, candidates)
+            # 稀疏段宁可留白，也不为凑 NPS 发明没有声音依据的 grid-fill。
+            # 真正需要网格补点时应在人工乐句计划里显式写出，而不是默认自动填满。
 
             notes = []
             for i, n in enumerate(candidates):
@@ -129,6 +129,16 @@ def plan_phrases(analysis, bpm):
             })
             phrase_index += 1
             start = end
+    # 句尾 Flick 后若很快还有下一颗，手腕尚未回位就容易撞同位 Tap/Hold。
+    # 这种边界重音保留为 Tap；Flick 只留在确有回位时间的句尾。
+    ordered = [n for p in phrases for n in p['notes']]
+    for current, following in zip(ordered, ordered[1:]):
+        if current['kind'] != 'flick':
+            continue
+        current_b = current.get('raw_beat', current['beat'])
+        following_b = following.get('raw_beat', following['beat'])
+        if 0 < (following_b - current_b) * 60.0 / bpm < 0.24:
+            current['kind'] = 'tap'
     return phrases
 
 
