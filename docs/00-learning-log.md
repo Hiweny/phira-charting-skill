@@ -534,3 +534,16 @@
 ### 被主人纠正的点
 ### 未解 / 下一步
 ```
+
+## 2026-12-26 云端：社区 10 谱体检 + 第一张自写谱（Love Faces IN 13）
+
+- 取样 10 张线上高评分谱，硬指标与画面在 `docs/04-reference/23-community-10-scan.md`。
+  关键发现：**线多、每条线只放 1–2 个乐句**；事件密度与评分不相关（1.4–34.8 帧/音符都有高分）；
+  Hold 普遍 3%–25%；只有 1/10 用了贴图线。
+- 按此重写了自己的谱（`scripts/build_lovefaces.py`，822 notes / 3 条线 / 预测定数 12.91 vs 标称 13.0）：
+  离散 lane、短串、句尾留白、和弦只落 ±184、0.6 拍内 184–368px 邻接约束。
+- 踩坑：`chart_builder.save_info()` 写出的 `format: null` 会让 pack 脚本走错分支，生成后必须补 `format: rpe`；
+  曲绘名要跟 `info.yml` 与 `META` 同时改，否则编辑器/Phira 取不到图。
+- 云端编辑器（Re:PhiEdit Next 0.14.1 linux-x64）能在 Xvfb 下起、CDP 端口可连（默认 9222 被云浏览器占用，改用 9223），
+  但**加载任何第三方模组后渲染进程会卡死**（`Runtime.evaluate` 无响应、`Page.captureScreenshot` 报 Internal error），
+  且 CJK 字体显示为豆腐块。本轮因此走"代码生成 + 离屏渲染"路线出片，编辑器接管留待下一轮排查。
