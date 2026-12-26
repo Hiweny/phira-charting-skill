@@ -13,6 +13,7 @@
 | 拿到歌不知道从哪下手 / 要和用户对稿 | [`03-workflow/00-intake.md`](03-workflow/00-intake.md) | — |
 | 真正听懂这首歌（节奏/结构/歌词/情感） | [`03-workflow/01-music-analysis.md`](03-workflow/01-music-analysis.md) | `tools/extract_tags.py` → `analyze_music.py` |
 | 写音符：密度、手型、母题 | [`03-workflow/02-chart-authoring.md`](03-workflow/02-chart-authoring.md) + [`04-reference/08-pattern-lexicon.md`](04-reference/08-pattern-lexicon.md) | `chart_builder.py` |
+| 批量产谱：onset 乐句、双手推演、外部教程规则 | [`04-reference/26-playability-pattern-mining.md`](04-reference/26-playability-pattern-mining.md) + [`04-reference/27-external-tutorials-to-rules.md`](04-reference/27-external-tutorials-to-rules.md) | `phrase_engine.py` → `build_from_song.py --planner onset` → `hand_trace.py` |
 | 让判定线"演起来" | [`03-workflow/03-judge-line-choreography.md`](03-workflow/03-judge-line-choreography.md) + [`04-reference/11-note-and-line-choreography.md`](04-reference/11-note-and-line-choreography.md) | 路线 B 里 `seek` + `shot` 看 |
 | 加图片 / 文字 / 视频 / shader | [`03-workflow/04-effects.md`](03-workflow/04-effects.md) + [`04-reference/13-media-layers.md`](04-reference/13-media-layers.md) | `add_paint` / `add_gif` / `add_effect` |
 | 卡同步、调手感、排键 | [`03-workflow/08-groove-and-sync.md`](03-workflow/08-groove-and-sync.md) | `tools/sync_check.py` |

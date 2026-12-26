@@ -54,7 +54,7 @@
 
 ### 3. 只修真正不可玩的跳位
 
-`dedupe_and_limit_jumps` 只限制 **0.5 拍内 >368px** 的大跳；不再禁止同键续打和 184px 小跳。
+`dedupe_and_limit_jumps` 只限制 **0.5 拍内 >368px** 的大跳；不再禁止同键连打和 184px 小跳。
 
 ### 4. 段落网格
 
@@ -77,8 +77,27 @@ python3 tools/difficulty_predict.py charts/Own-xxx
 4. 几何线是在强调节奏，还是与键型各演各的？
 5. 看不清 note 时先查数据（尤其 Tap/Flick 的 `endTime`），不要用"combo 在涨"判断画面正确。
 
-## 尚未解决
+## 此前未解决（保留作 fixed 路线对照）
 
 - 目前 3 条演奏线仍低于社区中位数；要有选择地增加，而不是一次性把音符撒到 20 条线。
 - 当前分析器按"每条线内"统计跨侧，因此多线分工会影响指标解读；需要补一个全局双手时间轴。
 - 音频 onset 尚未直接驱动每个音符，只使用 BPM/段落/能量；下一步把 onset 强度映射到双押、Flick 与 Drag。
+
+## 2026-12-27 v2：乐句计划与全局双手时间轴
+
+上述最后两项已经开始补齐，保留旧 `fixed` 路线，同时新增 `onset` 路线：
+
+```bash
+# 旧分析文件只有前 20 个 onset sample，不能拿来生成全曲；必须重跑。
+python3 tools/analyze_music.py song.mp3 --bpm 143.55 -o analysis-v2.json
+python3 tools/build_from_song.py --analysis analysis-v2.json --song song.mp3 \
+  --name "Onset Study" --level "IN 14" --out Own-v2 --planner onset
+python3 tools/hand_trace.py Own-v2 --out Own-v2/hands.md
+```
+
+- `phrase_engine.py` 把默认 onset 与鼓 onset 量化到 1/4 拍，记录来源和量化误差；每 8 拍有能量、母题、主载线、焦点与类型计划。
+- 缺完整 `default_times/drum_times` 时直接报错，禁止拿 sample 假装全曲。
+- `analyze_music.py` 的能量标签改为**本曲段落 RMS 三分位**；旧绝对阈值曾把 86597 全曲都标为 high。
+- 86597 试验：旧 fixed 谱 1635 notes、双手风险 16 条；v2 为 789 notes、计划 onset 来源 98.7%、双手风险 2 条，格式校验 0 error / 0 warning。这里的“风险下降”只是启发式筛查，仍需真机视频与真人复核。
+- `hand_trace.py` 已把跨线相邻、Hold 占手、同刻左右分工与 Flick 后同位衔接放进同一时间轴，不再只看单线。
+- `render_window.py` 同时按真实 note 和线运动事件选 6 秒代表窗口，避免所有社区谱都机械地从 30 秒开始。
