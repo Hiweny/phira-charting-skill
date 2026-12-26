@@ -57,12 +57,15 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 ### 一条龙（主人只发一首歌时，按这个跑完再说话）
 
 ```
-素材落位 → 骨架 → setfile 导入 → 分段 script 写 + shots 截图验收 → dump 落盘 → pack_phira.py 出 zip → Phira 导入实玩
+素材落位 → 骨架 → 导入（asset 绑定曲绘/背景）→ 分段 script 写 + shots 截图验收 → dump 落盘 → pack_phira.py 出 zip → 主人手机导入
 ```
 
 - 流程与判据（含"验收五问"、打断协议、时间预算）：[`docs/08-editor-authoring/03-agent-driven.md`](docs/08-editor-authoring/03-agent-driven.md)
 - 怎么让谱有味道（段落模板、层叠/缓动/镜头感、仿精品谱四步法）：[`docs/08-editor-authoring/04-choreography.md`](docs/08-editor-authoring/04-choreography.md)
 - 出包与交付（zip 结构、`info.yml` 字段、主人手机导入、失败对照）：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)
+- 编辑器官方命令层（`cmd` 直通、`asset_write` 绑定、素材上限、事件绝对拍）：[`docs/07-rpen-bridge/06-official-commands.md`](docs/07-rpen-bridge/06-official-commands.md)
+- 编辑器内置 Agent 协议摘要（权限三档、命令清单、时间基准、源码查证）：[`docs/10-rpen-agent-protocol/00-index.md`](docs/10-rpen-agent-protocol/00-index.md)
+- 十六比九曲绘怎么做（封面当卡面 + 暗底场景，不拉满全屏）：`python tools/make_illustration.py`
 
 **交付口径**：给主人的最终产物是**平铺 zip**（`info.yml` + `chart.json` + 音频 + 曲绘，全在根目录），
 他自己在手机上「Phira → 谱面库 → +」导入游玩；不是 PEZ，也不是编辑器库里的项目。

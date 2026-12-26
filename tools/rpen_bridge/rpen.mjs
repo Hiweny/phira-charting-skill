@@ -233,6 +233,34 @@ async function main() {
     return;
   }
 
+  // asset <本地文件> [--binding background|song] [--name 包内文件名]
+  // 走编辑器官方 asset_write（带 binding），比灌文件对话框可靠：素材真正进工程并绑定。
+  if (command === 'asset') {
+    const local = rest[0];
+    if (!local) throw new Error('asset 需要本地文件路径');
+    const bindingIndex = rest.indexOf('--binding');
+    const binding = bindingIndex > -1 ? rest[bindingIndex + 1] : undefined;
+    const nameIndex = rest.indexOf('--name');
+    const name = nameIndex > -1 ? rest[nameIndex + 1] : basename(local).replace(/\\/g, '/');
+    const bytes = await readFile(local);
+    if (bytes.length > 1100000) throw new Error(`asset_write 的 base64 上限约 1.1MB，当前 ${bytes.length} 字节，先压小一点`);
+    const payload = {
+      name: 'asset_write',
+      args: { path: name, action: 'write', base64: bytes.toString('base64'), ...(binding ? { binding } : {}) },
+    };
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    try {
+      const value = await evaluate(cdp, `(async () => {
+        const bridge = window.rpenBridge;
+        if (!bridge) throw new Error('页面里没有 window.rpenBridge：模组 rpen-bridge 未启用');
+        return await bridge.call('cmd', ${JSON.stringify(payload)});
+      })()`);
+      print(value);
+    } finally { cdp.close(); }
+    return;
+  }
+
   if (command === 'shot') {
     const file = rest[0];
     if (!file) throw new Error('shot 需要输出路径');
