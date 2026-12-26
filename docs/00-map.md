@@ -28,6 +28,10 @@
 | 找歌 / 找皮肤 / 换材质 | [`05-resources/02-asset-sources.md`](05-resources/02-asset-sources.md) | — |
 | 查字段类型、源码在哪 | [`05-resources/01-links.md`](05-resources/01-links.md) | `rpen.mjs cmd '{"name":"editor_source"}'` |
 | 接手仓库、别弄坏已有内容 | [`../AGENTS.md`](../AGENTS.md) | — |
+| **手动在编辑器里制谱（学操作）** | [`08-editor-authoring/01-manual.md`](08-editor-authoring/01-manual.md) | 打开 RPE Next |
+| 编辑器路线怎么和代码路线分工 | [`08-editor-authoring/00-index.md`](08-editor-authoring/00-index.md) | — |
+| 挑 / 装模组（内置与市场） | [`08-editor-authoring/02-market-mods.md`](08-editor-authoring/02-market-mods.md) | 顶栏「模组」 |
+| 别的 agent / 脚本能不能接管编辑器 | [`07-rpen-bridge/05-who-can-drive.md`](07-rpen-bridge/05-who-can-drive.md) | `127.0.0.1:9222/json/list` |
 
 ---
 
@@ -41,7 +45,8 @@
 | `docs/04-reference/` | **样本**：拆解、案例、手法词典 | 不是可直接抄的成品谱 |
 | `docs/05-resources/` | **外部**：链接、曲源、素材 | — |
 | `docs/06-qc/` | **验收**：怎么证明它好了 | — |
-| `docs/07-rpen-bridge/` | **这条新路线**：桥接、原生命令、覆盖边界 | — |
+| `docs/07-rpen-bridge/` | **桥接这条通道**：能干什么、谁都能接、排错 | — |
+| `docs/08-editor-authoring/` | **编辑器路线**：手动怎么制谱、实时编排循环、模组怎么挑 | 不是代码线的替代 |
 | `docs/00-learning-log.md` | **时间线**：谁在哪天试了什么、错了什么 | 只追加，不改旧条目 |
 
 ---

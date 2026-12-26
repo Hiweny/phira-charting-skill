@@ -59,6 +59,30 @@
 **编辑器升级后**：`main.cjs` 会被覆盖 → 端口补丁消失 → 桥接连不上。
 跑 `pwsh tools/rpen_bridge/patch-upstream.ps1` 重打（已打则跳过，改动前自动备份）。
 
+### 工作区目录（素材别乱放）
+
+项目根 `D:\nothing\phira制谱项目\` 下：
+
+```
+charts/     在做的谱面工程（一曲子一文件夹，含 _qc/）
+samples/    参考谱、社区取样（只读学习，不二次分发）
+assets/     原始素材：songs / illustrations / fonts / textures
+frames/     截图与联系表（验收证据，可随时删）
+```
+
+**素材只进 `assets/`，工程只进 `charts/`，截图只进 `frames/`。** 别把音频拷进 `charts/`——
+换歌时你会分不清哪个是源。
+
+### 模组现状
+
+- 自制：`mods/rpen-bridge`（v0.2.0，已装已启用，见 §1 路线 B）。
+- 内置 5 个：三维摄像机 `spatial-camera`、RPE Classic 布局、Nyamon 市场 `rpen-mod-market`、
+  星航 `sky-dodge`（F8）、像素矿工 `pixel-miner`（F9）。除市场外默认禁用。
+- 市场（`https://cn.skam.cc/przone/mods/`）24 个候选，推荐清单与"别装哪两个"见
+  [`docs/08-editor-authoring/02-market-mods.md`](docs/08-editor-authoring/02-market-mods.md)。
+- **装第三方模组不要代主人点风险确认**——那是给人看的。agent 只推荐、只解释。
+- 出事按 `Ctrl+Alt+Shift+F11` 禁用全部模组。
+
 ---
 
 ## 4. 接手检查清单（五分钟）

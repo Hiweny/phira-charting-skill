@@ -28,7 +28,11 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 > 记下 `revision`；每次改完至少截 3 张（段首、最密处、段尾）。
 > 需要原生生成器（曲线轨迹 / 文字拼合 / 噪域 / 振动）就用 `cmd` 转发，见
 > [`03-native-commands.md`](docs/07-rpen-bridge/03-native-commands.md)；
-> 覆盖边界见 [`04-coverage.md`](docs/07-rpen-bridge/04-coverage.md)。
+> 覆盖边界见 [`04-coverage.md`](docs/07-rpen-bridge/04-coverage.md)，
+> 谁能接管这台编辑器见 [`05-who-can-drive.md`](docs/07-rpen-bridge/05-who-can-drive.md)。
+>
+> **如果主人要自己上手**：把 [`docs/08-editor-authoring/01-manual.md`](docs/08-editor-authoring/01-manual.md)
+> 给他（操作手册 + 快捷键 + 30 分钟路线），别让他去啃全量功能文档。
 
 ---
 
@@ -40,8 +44,9 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 |---|---|---|
 | 怎么干 | 用 `tools/chart_builder.py` 直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上 `shot` 截图 |
 | 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
-| 验证 | `selfcheck.sh`（结构→指标→联系表） | 编辑器真实画面 |
-| 交付 | `package_chart.sh` → zip | 编辑器 `save` / 导出 |
+| 验证 | `selfcheck.sh`（结构→指标→联系表） | 编辑器真实画面 + 顶栏「渲染」出视频 |
+| 交付 | `package_chart.sh` → zip | 编辑器「导出」→ PEZ |
+| 读什么 | 本文件 §1–§11 + `docs/03-workflow/` | [`docs/08-editor-authoring/`](docs/08-editor-authoring/00-index.md) |
 
 **"量"用 A，"味"用 B。** 典型一轮：A 铺骨架 → 存 `chart.json` → B 打开它调味、看画面 →
 回到 A 打包。两条线共用同一套格式知识（`docs/01-format/`）、踩坑表（`docs/02-pitfalls/`）、

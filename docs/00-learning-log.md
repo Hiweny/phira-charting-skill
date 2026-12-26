@@ -317,6 +317,63 @@
 
 ---
 
+## 2026-12-26 · 编辑器这条路摸清：模组生态、接管边界、手动制谱手册
+
+### 编辑器本身（0.14.1）
+
+- 自带文档 `resources/app/GUIDE.zh-CN.md`（62 KB）是**第一手依据**：功能、设置、协议、隐私全在里面。
+  写任何"编辑器怎么用"的结论前先查它，比搜维基准。
+- 内置模组 5 个：`spatial-camera`（三维摄像机，全局事件多 7 列 + `Ctrl+Alt+C` 姿态助手）、
+  `rpe-classic-layout`（经典布局）、`rpen-mod-market`（Nyamon 市场）、`sky-dodge`（星航，F8）、
+  `pixel-miner`（像素矿工，F9）。**全部默认禁用**；`Ctrl+Alt+Shift+F11` 一键全禁；`?mods=off` / `--mods-off` 跳过装载。
+- 验收多一个手段：顶栏「渲染」出 MP4/MOV/MKV/WebM；`Ctrl+Shift+U` 录整个编辑器原始画面到 60FPS；
+  `Ctrl+Shift+K` 显示按键叠层。**看运动必须用视频，静止帧会骗人。**
+
+### Nyamon 市场（`https://cn.skam.cc/przone/mods/`）
+
+- 除了 `wss://…/socket` 的 RPC，还有**公开只读的 HTTP 兜底**：`api.php?action=list` 直接返 JSON
+  （`items[].id/name/version/summary/description/category/release/manifest`）。抓清单不用开 UI。
+- 当前 24 个。对制谱真正有用的我挑了 7 个（序列工作台 / 节拍高亮 / 交点测量 / 跨谱面剪贴板 /
+  一键拆线 / 全局事件收藏 / 多项式引导线），另有 2 个**整活闪退模组要避开**
+  （`line-streak-crash`、`ten-minute-no-home`）。清单与理由写进 `docs/08-editor-authoring/02-market-mods.md`。
+- 安装流程：市场里点装 → **每个都单独弹风险确认** → 装完默认禁用 → 手动启用。更新前留旧包恢复副本。
+
+### 接管边界（回答"是不是只有豆包能用"）
+
+- 通道是 `127.0.0.1:9222` 的 CDP：`GET /json/list` 拿 `webSocketDebuggerUrl`，WS 上发
+  `Runtime.evaluate` 就能摸到页面里的 `window.rpenBridge`。
+- 结论：**能跑本地命令的客户端都能接管**（Trae / Cursor / Cline / Claude Code / 自己写的 Python 都行）；
+  只能看网页的助手、网页 JS、手机 app 都不行（CDP 无 CORS，端口只听回环）。
+- 多人/多 agent 同时写会互相盖：写前看 `revision`、一次只留一个写者、角标暂停是全局的。
+  写进 `docs/07-rpen-bridge/05-who-can-drive.md`。
+
+### 工作区与文档结构
+
+- 项目根定了一版目录约定：`charts/`（工程）、`samples/`（参考谱）、`assets/{songs,illustrations,fonts,textures}`、
+  `frames/`（截图证据）。根目录加了 `README.md` 说清每个位置放什么。
+- 技能里新增 `docs/08-editor-authoring/`：`00-index`（什么时候走编辑器线 + 实时编排循环 + 判读五问）、
+  `01-manual`（手动制谱操作手册，含快捷键与 30 分钟路线）、`02-market-mods`（模组挑选）。
+  与 `07-rpen-bridge/`（通道与能力）分工：**07 是"我怎么改"，08 是"人怎么改 + 怎么验收"。**
+
+### 手册里挖到的硬事实（以后别再猜）
+
+- 放音符默认 `Q/W/E/R`；`Alt+D` 直接放置（贴判定线角度铺）；**中键按住 750 ms** 拖曲线填充，
+  期间数字键 1–29 选缓动、`Q/W/E/R` 切密度 1–4。
+- 判定线「BPM 倍率」显示的是 `bpmfactor` 的**倒数**：填 2 存 0.5，有效 BPM 翻倍。
+- 音符 `size` **只改宽度**；判定线锚点只动纹理摆放，不动音符与判定位置。
+- 第 0 层缺"垫底事件"是一类独立检查项（X/Y/旋转/透明度/速度都要第 0 拍有值）。
+- 负透明度合法（用于隐藏），>255 才警告；非第 0 层速度是警告；非 Fake 音符 |X|>700 是提示。
+- 无音频时界面用 600 秒占位，**检查不会把它当真实时长**。
+
+### 未解 / 下一步
+
+- [ ] 序列工作台 / 节拍高亮 / 交点测量三个模组要不要装，等主人拍板（第三方代码，不代点确认）；
+- [ ] 把"渲染视频"接进自动验收：`rpen.mjs` 现在只有 `shot`，还没有批量视频帧；
+- [ ] 手册缺图。等第一次真做谱时按段落截 6–8 张，补成图文版；
+- [ ] `docs/08` 与 `docs/03-workflow` 有重叠（都在讲"怎么做得好看"），暂时按"操作 vs 判断"分工，后续合并要谨慎。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

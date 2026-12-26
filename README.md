@@ -12,8 +12,8 @@
 |---|---|---|
 | 一句话 | Python 库直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上截图看 |
 | 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
-| 入口 | `tools/chart_builder.py` + `tools/selfcheck.sh` | `tools/rpen_bridge/rpen.mjs` + `mods/rpen-bridge` |
-| 文档 | `SKILL.md` 十阶段 + [`docs/03-workflow/`](docs/03-workflow) | [`docs/07-rpen-bridge/`](docs/07-rpen-bridge/00-overview.md) |
+| 入口 | `tools/chart_builder.py` + `tools/selfcheck.sh` | `RePhiEdit-Next.exe` + `tools/rpen_bridge/rpen.mjs` |
+| 文档 | `SKILL.md` 十阶段 + [`docs/03-workflow/`](docs/03-workflow) | [`docs/08-editor-authoring/`](docs/08-editor-authoring/00-index.md)（操作手册在 [`01-manual.md`](docs/08-editor-authoring/01-manual.md)） |
 
 **"量"用 A，"味"用 B，主力是混用**：A 铺骨架 → 存 `chart.json` → B 打开调味看画面 → 回 A 打包。
 两条线共用格式知识、踩坑表、审美契约与验收标准——所以是**一个技能的两个入口**，不是两个技能。
@@ -109,7 +109,8 @@ bash tools/package_chart.sh my-chart        # → my-chart.zip
 │   ├── 04-reference/             # 精品谱拆解方法论 + 大师案例 + 社区取样 + note/线编排手册
 │   ├── 05-resources/             # 维基、官方文档、GitHub 生态、源码导览、曲源与皮肤
 │   ├── 06-qc/                    # 自检流程 + 视觉自检（离屏渲染）+ 真机验证
-│   └── 07-rpen-bridge/           # B 线：真编辑器里的改—看—改循环 / 原生命令 / 覆盖对照
+│   ├── 07-rpen-bridge/           # B 线通道：桥接 / 原生命令 / 覆盖 / 谁能接管
+│   └── 08-editor-authoring/      # B 线操作：手动制谱手册 / 实时编排循环 / 模组挑选
 ├── mods/
 │   └── rpen-bridge/              # RPE Next 模组：把编辑器能力暴露给本地 agent
 ├── tools/
