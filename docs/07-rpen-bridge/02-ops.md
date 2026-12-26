@@ -24,6 +24,20 @@ node tools/rpen_bridge/rpen.mjs eval '<表达式>'    # 直接改页面（逃生
 注意：`dump` 会用 `get {path:''}` 整份取谱面（这里先 `JSON.stringify` 再回传，避开 CDP 深拷贝对非 JSON 值的限制），
 大谱面（几万音符）会慢一点，属正常。
 
+### 踩坑（2026-12-26 实测）
+
+1. **`setfile` 必须给绝对路径**。相对路径会被浏览器进程按它自己的工作目录解析，结果是
+   弹「操作未完成 / The requested file could not be read」或者静默什么都不发生。
+   写成 `D:/nothing/phira制谱项目/.../chart.json`（正斜杠也行）。
+2. **`script --file` 里放的是"函数体"，不是完整模块**。模组会把它包成
+   `export default async function bridgeScript(chart, api){ <你的文件> }`，所以：
+   - **不要写 `export default`**，会报 `SyntaxError: Unexpected token 'export'`；
+   - 助手对象叫 **`api`**（不是 `helpers`），用 `api.note(...)` / `api.event(...)` / `api.bt(...)`。
+3. **出错弹窗会挡住后续所有操作**。先用 `cmd ui_inspect` 找到 label 为「关闭」的控件句柄，
+   再 `cmd ui_action {"handle":"control_xxx","action":"click"}` 关掉；`ui_action` 的 `key` 动作也要 handle，不能直接发键。
+4. **FLAC 能进编辑器**：28MB 的 44.1k/16bit flac 导入后顶栏显示 `00:00/243.80s`，可直接制谱；
+   只有 `status` 的 `seconds` 可能滞后为 0，看顶栏时间轴更准。
+
 ## 只读
 
 | op | 参数 | 返回 |

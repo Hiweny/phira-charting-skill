@@ -466,6 +466,22 @@
 
 ---
 
+## 2026-12-26（补记 3：开工 Love Faces，踩了三个坑）
+### 实测
+- 素材一条龙跑通：`fetch_music.py --id 19293355 --cover-dir ... --lrc-dir ...` 拿到 27.95MB FLAC + 1200×675 曲绘 + 63 行歌词。
+- `make_skeleton.py` 生成 1 线 0 音符骨架 → `setfile` 三件套进编辑器 → 顶栏 `00:00/243.80s`，**FLAC 可以直接当制谱音源**。
+- 节拍：librosa 报 123.05，但网格拟合周期 0.5004s → **120 BPM**，相位 0.234s；按检测到的鼓点（0.789/1.300/1.811…）
+  收 **offset 290ms**。拍 64 对应 32.00s，编辑器显示一致。
+### 踩坑（已写进 02-ops）
+- `setfile` 用相对路径 → 弹「操作未完成 / 无法读取文件」；**必须绝对路径**。
+- `script --file` 的文件是**函数体**：写 `export default` 报 `Unexpected token 'export'`；助手对象叫 **`api`** 不是 `helpers`。
+- 报错弹窗会挡死后续命令：`ui_inspect` 找「关闭」句柄 → `ui_action click` 关掉。
+### 产出
+- `charts/Love-Faces-IN13/`：chart.json（120BPM / offset 290 / IN 13）+ info.yml + notes.md（段落进度表）。
+- A1（0–32 拍）已写：线滑入 + 淡入 + 三句人声 Tap；`frames/LoveFaces-a1/` 四张连拍验收通过。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text
