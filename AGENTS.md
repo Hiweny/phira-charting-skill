@@ -29,6 +29,7 @@
 ```powershell
 cd D:\nothing\phira制谱项目\phira-charting-skill
 # 1 素材落位：assets/songs/曲名.mp3、assets/illustrations/曲名.png
+#   （没本地文件就先下：python tools\fetch_music.py "歌名" --artist "作者" --out ..\assets\songs，拿网易 VIP 无损）
 # 2 骨架：复制 examples/minimal → charts/曲名-IN12，改 META/BPMList
 node tools\rpen_bridge\rpen.mjs setfile "#file-input" ..\charts\曲名-IN12\chart.json ..\assets\songs\曲名.mp3 ..\assets\illustrations\曲名.png
 node tools\rpen_bridge\rpen.mjs shots ..\frames\曲名-a1 --beats 8,12,16,20 --preview   # 分段验收

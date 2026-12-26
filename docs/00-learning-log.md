@@ -440,6 +440,22 @@
 
 ---
 
+## 2026-12-26（补记：加了第二条音源路线）
+### 新方法 / 新工具
+- 主人另一个仓库 `Hiweny/rain`（`src/lib/meting.ts`，原始出处 <https://github.com/shshouse/StudyWithMiku>）
+  里有一套 Meting 兼容接口，**能给 VIP 歌的完整音频**，`br=2000` 是无损 FLAC。
+- 封成 `tools/fetch_music.py`（纯标准库）：搜索走网易官方 `api/search/get/web`，取音频走 4 个 Meting 后端
+  故障转移（`qijie` / `injahow` / `xiaoguan` / `i-meto`），下载后校验字节数与文件头（`fLaC`/`ID3`/`OggS`/`RIFF`）。
+- 坑：Meting 的 `type=search` 不可用（`qijie` 回 `[]`、`injahow` 回 `unknown type`），搜索必须走官方接口。
+- 实测：Trey Songz — Love Faces（id `19293355`）→ 27.95 MB FLAC，44.1 kHz/16 bit/962 kbps，243.8 s，
+  与网易元信息完全一致（说明是全曲不是试听片段）。
+- 文档写在 [`05-resources/02-asset-sources.md`](05-resources/02-asset-sources.md) §4；`docs/00-map.md` 的"找歌"一行已指向脚本。
+
+### 未解 / 下一步
+- [ ] 四个后端都是第三方公益代理，长期稳定性未知；挂了要换新后端，换之前先测 `type=url`。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

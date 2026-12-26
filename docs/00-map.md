@@ -25,7 +25,7 @@
 | 写完自检、出联系表/视频 | [`06-qc/01-self-check.md`](06-qc/01-self-check.md) + [`02-visual-selfcheck.md`](06-qc/02-visual-selfcheck.md) | `preview_render.py` |
 | 上真机验证手感 | [`06-qc/03-real-engine.md`](06-qc/03-real-engine.md) | — |
 | 偷师社区高分谱 | [`04-reference/03-community-sampling.md`](04-reference/03-community-sampling.md) | `tools/phira_community.py` |
-| 找歌 / 找皮肤 / 换材质 | [`05-resources/02-asset-sources.md`](05-resources/02-asset-sources.md) | — |
+| 找歌 / 找皮肤 / 换材质 | [`05-resources/02-asset-sources.md`](05-resources/02-asset-sources.md) | `python tools/fetch_music.py "歌名" --artist "作者" --out ..\assets\songs` |
 | 查字段类型、源码在哪 | [`05-resources/01-links.md`](05-resources/01-links.md) | `rpen.mjs cmd '{"name":"editor_source"}'` |
 | 接手仓库、别弄坏已有内容 | [`../AGENTS.md`](../AGENTS.md) | — |
 | **手动在编辑器里制谱（学操作）** | [`08-editor-authoring/01-manual.md`](08-editor-authoring/01-manual.md) | 打开 RPE Next |

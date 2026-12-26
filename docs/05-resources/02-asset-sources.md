@@ -145,3 +145,77 @@ hold_compact: false
 | RPE/Phira 格式文档 | <https://teamflos.github.io/phira-docs/> |
 
 > 站点可能改版；如果链接失效，先在官网/文档找新入口，再把新地址补回本页。
+
+---
+
+## 4. 网易云 Meting 接口 · VIP 歌曲的无损音源（脚本化，首选）
+
+> 补充（2026-12-26）：主人自己的 `rain` 仓库（`src/lib/meting.ts`）里有一套可用的网易云接口，
+> 原始出处 <https://github.com/shshouse/StudyWithMiku>。**能拿到 VIP 歌的完整音频**，
+> 直连网易 CDN 的地址通常只给 30~60 秒试听，这个接口给的是全曲。
+> 已封成脚本：`tools/fetch_music.py`（只用标准库）。
+
+### 4.1 两次调用，各管一段
+
+| 步骤 | 接口 | 说明 |
+|---|---|---|
+| 找歌 | `https://music.163.com/api/search/get/web?s=<关键词>&type=1&limit=30&offset=0` | 网易官方搜索；带 `Referer: https://music.163.com/`。返回 `result.songs[]`（id / name / artists / album / duration） |
+| 取音频 | `<后端>?server=netease&type=url&id=<歌曲id>&br=<320\|740\|2000>` | Meting 兼容后端，**302 跳到网易 CDN 的直链**；`br=2000` 是 FLAC 无损 |
+| 补元信息 | `https://music.163.com/api/song/detail?ids=[<id>]` | 已知 id 时用来给文件起名 |
+
+后端按顺序故障转移（任一能用即可）：
+
+```
+https://api.qijieya.cn/meting/          ← 首选，实测可用（与 StudyWithMiku 同源）
+https://api.injahow.cn/meting/
+https://met.api.xiaoguan.fit/api
+https://api.i-meto.com/meting/api
+```
+
+**实测（2026-12-26）**：`type=search` 不要用——`qijie` 返回 `[]`、`injahow` 返回 `{"error":"unknown type"}`；
+搜索一律走上面网易官方那个接口。
+
+### 4.2 脚本用法
+
+```powershell
+cd D:\nothing\phira制谱项目\phira-charting-skill
+
+# 只看候选（会按歌名+歌手打分，翻唱/伴奏/铃声会被压下去）
+python tools/fetch_music.py --search "Love Faces Trey Songz"
+
+# 自动挑一条并下无损
+python tools/fetch_music.py "Love Faces" --artist "Trey Songz" --out ..\assets\songs
+
+# 知道 id 就直接下
+python tools/fetch_music.py --id 19293355 --out ..\assets\songs --br 2000
+
+# 省流量/小体积
+python tools/fetch_music.py --id 19293355 --br 740 --out ..\assets\songs
+```
+
+脚本会做：搜索 → 打分（标题/歌手命中加分，`karaoke/tribute/cover/instrumental/remix/伴奏/翻唱` 扣分，
+时长 < 90 秒判为试听片段直接重扣）→ 解析直链 → 流式下载并显示进度 → 校验字节数与文件头
+（`fLaC` / `ID3` / `OggS` / `RIFF`）→ 按 `歌手 - 歌名.扩展名` 存盘。
+
+### 4.3 实测记录
+
+| 项 | 值 |
+|---|---|
+| 曲目 | Trey Songz — Love Faces（专辑 *Passion, Pain & Pleasure*，id `19293355`） |
+| 命中后端 | `qijie` |
+| 文件 | `assets/songs/Trey Songz - Love Faces.flac`，27.95 MB |
+| 参数 | 44.1 kHz / 16 bit / 2 声道 / 962 kbps |
+| 时长 | 243.800 s（4:03），与网易元信息 243.8 s 一致 → 全曲，不是试听片段 |
+
+### 4.4 取完必须做的三件事（和 §1.2 一样，别省）
+
+1. **选对版本**：同一首歌常有 Deluxe / Remaster / 现场 / 翻唱，脚本只能按名字猜。
+   时长与官方差 5 秒以上就人工用 `--search` 看一遍候选。
+2. **换源要重跑 BPM/offset**：不同源起始静音能差 20~80 ms，沿用旧数据会整首偏。
+3. **别把 flac 直接塞交付包**：Phira 认 mp3/ogg/wav；制谱用无损分析，交付前转 mp3 320 或 ogg。
+
+### 4.5 风险与退路
+
+- 这四个后端都是**第三方公益代理**，随时可能挂或限流。脚本会逐个试，全挂就报错并列出每个后端的失败原因。
+- 全挂时退路：§1 的 Otter Music（人工搜、人工下），或让主人自己在网易云客户端下好丢进 `assets/songs/`。
+- **版权**：只用于个人制谱/学习；音频不公开分发，投稿前确认授权（同 §1.3）。
