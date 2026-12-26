@@ -1,0 +1,14 @@
+const START = __START__, END = __END__, NAME = "__NAME__";
+const dlg = document.querySelector('dialog[open]');
+if (!dlg) throw new Error('没有渲染对话框');
+const setVal = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true})); };
+const inputs = [...dlg.querySelectorAll('input,select')];
+const numbers = inputs.filter(el => el.type === 'number');
+const startEl = numbers[numbers.length - 2], endEl = numbers[numbers.length - 1];
+setVal(startEl, String(START)); setVal(endEl, String(END));
+const nameEl = inputs.find(el => el.type === 'text' && /{name}|Autoplay|LoveFaces/.test(el.value));
+if (nameEl) setVal(nameEl, NAME);
+const renderBtn = [...dlg.querySelectorAll('button')].find(b => /Render video/i.test(b.textContent||''));
+renderBtn.click();
+await new Promise(r => setTimeout(r, 800));
+return JSON.stringify({start: START, end: END, name: NAME});
