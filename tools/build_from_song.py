@@ -45,7 +45,7 @@ def build(args):
 
     chart = Chart(bpm=bpm, song=args.song, name=args.name, charter="雨檐",
                   level=args.level, difficulty=float(args.level.split()[-1]), duration=duration)
-    chart.meta["background"] = "illustration.jpg"
+    chart.meta["background"] = "bg.png"
     chart.meta["illustration"] = "illustration.jpg"
 
     main = chart.add_line("Main", group=0)

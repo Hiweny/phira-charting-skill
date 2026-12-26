@@ -608,3 +608,6 @@ RPE 编辑器对这种 note 仍然参与自动判定（所以 combo 增长），
   正拍双押、句尾 Flick、低/中能段 Hold，Drag 进入常态。样谱从 99% Tap 变为约 70% Tap + 23% Drag。
 - `analyze_music.py` 保存完整 onset 时间轴，供下一步做"重音→双押/Flick"映射。
 - 详见 `docs/04-reference/26-playability-pattern-mining.md`。
+
+- 所有自制谱背景改为 `bg.png` 独立暗底，曲绘只保留 `illustration` 卡面；不再拿封面模糊拉伸当舞台背景。
+- 新增 `fix_note_endtime.py`，已修复旧工程 BlindingLights-Geo/IN12 与 Love-Faces-IN13 中共 1693 个零拍 endTime。
