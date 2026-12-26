@@ -8,6 +8,8 @@
 //   node tools/rpen_bridge/rpen.mjs patch '{"ops":[{"op":"set","path":"/META/level","value":"13"}]}'
 //   node tools/rpen_bridge/rpen.mjs script --file draft.mjs
 //   node tools/rpen_bridge/rpen.mjs shot frames/00.png
+//   node tools/rpen_bridge/rpen.mjs shots frames/sec1 --beats 8,12,16 --preview
+//   node tools/rpen_bridge/rpen.mjs setfile "#file-input" chart.json   # 打开磁盘上的谱面
 //   node tools/rpen_bridge/rpen.mjs eval "return window.rpenBridge.ops"
 //
 // 依赖：Node 18+（用全局 fetch / WebSocket）。不引三方包。
@@ -111,6 +113,46 @@ async function main() {
       await cdp.send('DOM.setFileInputFiles', { files: paths, nodeId });
       console.log(`已向 ${selector} 注入 ${paths.length} 个文件`);
     } finally { cdp.close(); }
+    return;
+  }
+
+  if (command === 'shots') {
+    // 批量：定点 seek + 截图。曲线轨迹在单帧上看不出弧度，必须多取几张对比。
+    const raw = rest.slice();
+    const takeFlag = name => { const index = raw.indexOf(name); return index >= 0 ? raw.splice(index, 2)[1] : null; };
+    const beats = takeFlag('--beats');
+    const seconds = takeFlag('--seconds');
+    const preview = raw.includes('--preview') ? (raw.splice(raw.indexOf('--preview'), 1), true) : false;
+    const outDir = raw[0] ?? 'frames';
+    const targets = beats
+      ? beats.split(',').map(v => ({ beat: Number(v) }))
+      : seconds ? seconds.split(',').map(v => ({ seconds: Number(v) })) : [];
+    if (!targets.length) throw new Error('shots 需要 --beats 8,12,16 或 --seconds 1,2,3');
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    const saved = [];
+    try {
+      if (preview) {
+        try { await evaluate(cdp, `(async () => window.rpenBridge.call('preview', {visible: true}))()`); } catch {}
+      }
+      for (const target of targets) {
+        const label = target.beat !== undefined ? `beat-${target.beat}` : `sec-${target.seconds}`;
+        let warning = null;
+        try {
+          await evaluate(cdp, `(async () => window.rpenBridge.call('seek', ${JSON.stringify({ ...target, pause: true })}))()`);
+        } catch (error) {
+          // 超时不等于没执行：照样拍一张，由调用者从画面自行判断
+          warning = error?.message ?? String(error);
+        }
+        await new Promise(resolve => setTimeout(resolve, 140));
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+        const file = `${outDir}/${label}.png`;
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, Buffer.from(shot.data, 'base64'));
+        saved.push(warning ? { file, warning } : { file });
+      }
+    } finally { cdp.close(); }
+    print(saved);
     return;
   }
 

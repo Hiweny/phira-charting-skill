@@ -79,6 +79,28 @@ node tools/rpen_bridge/rpen.mjs cmd '{"name":"line_manage","args":{"action":"ens
 截图不是 op，是管道能力：`rpen.mjs shot` → CDP `Page.captureScreenshot`。
 **截图前先 `preview` + `seek`**，否则拍到的是编辑网格。
 
+### 批量定点截图（v0.2 新增，验收用）
+
+```bash
+node tools/rpen_bridge/rpen.mjs shots frames/sec1 --beats 8,12,16 --preview
+node tools/rpen_bridge/rpen.mjs shots frames/chorus --seconds 71.5,74,77
+```
+
+每个点一张 png，命名 `beat-8.png` / `sec-71.5.png`。`--preview` 先切进游戏画面再拍。
+`seek` 超时会照拍并把 `warning` 记在返回里（**超时≠没执行**，看画面自行判断）。
+
+**为什么需要它**：曲线轨迹、摆动、甩线这些在**单个冻结帧上看不出弧度**，只看到一次位移。
+一段至少三个点（段首 / 最密 / 段尾），并排看才判断得出"这段动得对不对"。
+
+### 从磁盘打开谱面（不用点界面）
+
+```bash
+node tools/rpen_bridge/rpen.mjs setfile "#file-input" "D:/charts/雨滴-IN13/chart.json"
+```
+
+`#file-input` 就是首页「打开 JSON / PEZ」的隐藏文件框，可以一次给多个文件
+（谱面 + 音乐 + 曲绘）。**A 线生成的 `chart.json` 用它直接进编辑器**，交接不用手动点。
+
 ## 打断
 
 | 方式 | 效果 |
