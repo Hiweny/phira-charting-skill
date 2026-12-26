@@ -456,6 +456,16 @@
 
 ---
 
+## 2026-12-26（补记 2：封面 + 歌词也进了脚本）
+- 需求：主人要"给歌名就自动把素材备齐"，曲绘直接用音乐封面裁成谱面比例。
+- 结论：**Meting 的 `type=pic` 不能用**（qijie/injahow 404、i-meto 401），封面必须走官方
+  `api/song/detail` 的 `album.picUrl`；歌词走官方 `api/song/lyric`（比 `type=lrc` 稳）。
+- `fetch_music.py` 新增 `--cover-dir / --cover-ratio(默认16:9) / --cover-width / --lrc-dir`：
+  中心裁剪（纵向从 35% 起，避免切头）、**只缩不放**、JPG q92；音频已存在时跳过下载，只补封面/歌词。
+- 实测：Love Faces → 封面 1200×1200 裁成 1200×675，歌词 63 行。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

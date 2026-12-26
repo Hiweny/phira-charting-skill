@@ -197,6 +197,28 @@ python tools/fetch_music.py --id 19293355 --br 740 --out ..\assets\songs
 时长 < 90 秒判为试听片段直接重扣）→ 解析直链 → 流式下载并显示进度 → 校验字节数与文件头
 （`fLaC` / `ID3` / `OggS` / `RIFF`）→ 按 `歌手 - 歌名.扩展名` 存盘。
 
+### 4.2b 封面与歌词（顺手一起拉，曲绘不用另找）
+
+```powershell
+python tools/fetch_music.py --id 19293355 --out ..\assets\songs `
+  --cover-dir ..\assets\illustrations --lrc-dir ..\assets\lyrics
+```
+
+| 素材 | 用哪个接口 | 说明 |
+|---|---|---|
+| 封面 | `https://music.163.com/api/song/detail?ids=[<id>]` → `songs[0].album.picUrl` | **不要用 Meting 的 `type=pic`**：实测 qijie / injahow 都 404，i-meto 401 |
+| 歌词 | `https://music.163.com/api/song/lyric?id=<id>&lv=1&kv=1&tv=-1` → `lrc.lyric` | 带 `[mm:ss.xx]` 时间轴，可直接对拍/做文字演出 |
+| 音频 | Meting `type=url`（见上） | 三样东西用同一首 id，保证是同一个版本 |
+
+**封面裁成谱面比例**（脚本自动做）：
+
+- 默认 `--cover-ratio 16:9`（Phira 谱面默认比例；要 4:3 就传 `4:3`）。
+- 裁法：太宽裁两边、太高/正方裁上下，**纵向裁切从 35% 处起**——人物脸一般在中间偏上，居中裁容易切头。
+- **只缩不放**：源图 1200×1200 → 1200×675；不会把 675 高硬拉到 1080（放大只会发虚）。
+- 存成 JPG q92，直接就是 `info.yml` 里 `illustration` 能用的曲绘。
+
+实测（2026-12-26）：Love Faces 封面 1200×1200 → 裁成 1200×675，歌词 63 行，时间轴正常。
+
 ### 4.3 实测记录
 
 | 项 | 值 |

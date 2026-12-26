@@ -93,11 +93,13 @@ def detail(song_id: str) -> dict:
     if not songs:
         return {"id": song_id, "name": f"netease-{song_id}", "artist": "", "album": "", "seconds": 0}
     song = songs[0]
+    album = song.get("album") or {}
     return {
         "id": song_id,
         "name": song.get("name") or f"netease-{song_id}",
         "artist": " / ".join(a.get("name", "") for a in (song.get("artists") or [])),
-        "album": (song.get("album") or {}).get("name") or "",
+        "album": album.get("name") or "",
+        "pic": album.get("picUrl") or "",
         "seconds": round((song.get("duration") or 0) / 1000, 1),
     }
 
@@ -161,6 +163,81 @@ def human(size: float) -> str:
     return f"{size:.1f}TB"
 
 
+def fetch_bytes(url: str, timeout: int = 60) -> tuple[bytes, str]:
+    with fetch(url, timeout=timeout) as response:
+        return response.read(), response.headers.get("Content-Type", "")
+
+
+def asset_url(kind: str, song_id: str) -> str:
+    """向 Meting 后端要封面(type=pic)或歌词(type=lrc) 的地址。"""
+    errors = []
+    for name, base in PROVIDERS:
+        try:
+            with fetch(f"{base}?server=netease&type={kind}&id={song_id}") as response:
+                final = response.geturl()
+                if kind == "pic":
+                    if "http" in final and not final.endswith("/meting/"):
+                        return final
+                else:
+                    return final
+        except Exception as error:  # noqa: BLE001
+            errors.append(f"{name}: {error}")
+    raise SystemExit(f"× {kind} 取不到：\n  " + "\n  ".join(errors))
+
+
+def save_cover(pic_url: str, out_dir: str, name: str, ratio: str, width: int) -> str:
+    from io import BytesIO
+
+    from PIL import Image
+
+    if not pic_url:
+        raise SystemExit("× 这首没有 album.picUrl，拉不到封面")
+    payload, _ = fetch_bytes(pic_url)
+    image = Image.open(BytesIO(payload)).convert("RGB")
+    raw_size = image.size
+
+    want_w, want_h = (int(x) for x in ratio.split(":"))
+    target = want_w / want_h
+    width_px, height_px = image.size
+    if width_px / height_px > target:          # 太宽 → 裁两边
+        new_w = int(height_px * target)
+        left = (width_px - new_w) // 2
+        image = image.crop((left, 0, left + new_w, height_px))
+    else:                                       # 太高/正方 → 裁上下（居中偏上，人物脸通常在中间偏上）
+        new_h = int(width_px / target)
+        top = max(int((height_px - new_h) * 0.35), 0)
+        image = image.crop((0, top, width_px, top + new_h))
+
+    # 只缩不放：源图比目标小就保持原尺寸，避免放大发虚
+    if image.width > width:
+        image = image.resize((width, int(width / target)), Image.LANCZOS)
+
+    os.makedirs(out_dir, exist_ok=True)
+    safe = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "cover"
+    dest = os.path.join(out_dir, f"{safe}.jpg")
+    image.save(dest, "JPEG", quality=92, optimize=True)
+    print(f"✓ 封面 {raw_size[0]}x{raw_size[1]} → {image.width}x{image.height}（{ratio}）"
+          f"  {dest}")
+    return dest
+
+
+def save_lrc(song_id: str, out_dir: str, name: str) -> str:
+    # 官方歌词接口比 Meting 的 type=lrc 稳（后者在 qijie/injahow 上常 404）
+    payload, _ = fetch_bytes(f"https://music.163.com/api/song/lyric?id={song_id}&lv=1&kv=1&tv=-1")
+    data = json.loads(payload.decode("utf-8", "replace"))
+    text = ((data.get("lrc") or {}).get("lyric") or "").strip()
+    if not text:
+        raise SystemExit("× 这首歌没有官方歌词（纯音乐/未收录）")
+    os.makedirs(out_dir, exist_ok=True)
+    safe = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "lyrics"
+    dest = os.path.join(out_dir, f"{safe}.lrc")
+    with open(dest, "w", encoding="utf-8") as handle:
+        handle.write(text if text.endswith("\n") else text + "\n")
+    lines = sum(1 for line in text.splitlines() if line.strip().startswith("["))
+    print(f"✓ 歌词 {lines} 行  {dest}")
+    return dest
+
+
 def download(url: str, out_dir: str, name: str) -> str:
     os.makedirs(out_dir, exist_ok=True)
     with fetch(url, timeout=60) as response:
@@ -169,8 +246,9 @@ def download(url: str, out_dir: str, name: str) -> str:
         ext = extension_from(url, chunk)
         safe = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "track"
         dest = os.path.join(out_dir, f"{safe}.{ext}")
-        if os.path.exists(dest):
-            raise SystemExit(f"× 已存在，先删掉再下：{dest}")
+        if os.path.exists(dest) and os.path.getsize(dest) > 0:
+            print(f"· 已存在，跳过下载：{dest}")
+            return dest
         done = 0
         started = time.time()
         with open(dest, "wb") as handle:
@@ -200,19 +278,32 @@ def main() -> int:
     parser.add_argument("--id", help="已知网易云歌曲 id，跳过搜索")
     parser.add_argument("--search", help="只列候选，不下载")
     parser.add_argument("--br", default="2000", help="码率上限 kbps：320 / 740 / 2000（默认无损）")
-    parser.add_argument("--out", default=".", help="保存目录")
+    parser.add_argument("--out", default=".", help="音频保存目录")
+    parser.add_argument("--cover-dir", help="封面保存目录（给了就顺手把封面裁成谱面比例）")
+    parser.add_argument("--cover-ratio", default="16:9", help="封面比例，默认 16:9（Phira 谱面默认）")
+    parser.add_argument("--cover-width", type=int, default=1920, help="封面目标宽度，默认 1920")
+    parser.add_argument("--lrc-dir", help="歌词保存目录（给了就顺手下 .lrc）")
     parser.add_argument("--pick", type=int, default=0, help="手动指定候选序号（从 1 开始）")
     args = parser.parse_args()
 
-    if args.id:
-        url, provider = resolve(args.id, args.br)
+    def deliver(song_id: str, title: str, artist: str) -> int:
+        meta = detail(song_id)
+        url, provider = resolve(song_id, args.br)
         print(f"后端 {provider} 解析成功")
-        meta = detail(args.id)
-        name = args.title or meta["name"]
-        artist = args.artist or meta["artist"]
-        print(f"曲目：{name} — {artist}（{meta['seconds']}s）")
-        download(url, args.out, f"{artist} - {name}" if artist else name)
+        label = f"{artist} - {title}" if artist else title
+        download(url, args.out, label)
+        if args.cover_dir:
+            save_cover(meta.get("pic") or "", args.cover_dir, label, args.cover_ratio, args.cover_width)
+        if args.lrc_dir:
+            save_lrc(song_id, args.lrc_dir, label)
         return 0
+
+    if args.id:
+        meta = detail(args.id)
+        title = args.title or meta["name"]
+        artist = args.artist or meta["artist"]
+        print(f"曲目：{title} — {artist}（{meta['seconds']}s）")
+        return deliver(args.id, title, artist)
 
     keywords = args.search or " ".join(x for x in (args.title, args.artist) if x).strip()
     if not keywords:
@@ -237,11 +328,7 @@ def main() -> int:
     if score(chosen, args.title, args.artist) < 40:
         print("! 最佳匹配得分偏低，先人工确认上面候选，再用 --id 指定")
     print(f"选中：{chosen['name']} — {chosen['artist']}（id={chosen['id']}，{chosen['seconds']}s）")
-
-    url, provider = resolve(chosen["id"], args.br)
-    print(f"后端 {provider} 解析成功，直链域名 {urllib.parse.urlparse(url).netloc}")
-    download(url, args.out, f"{chosen['artist']} - {chosen['name']}")
-    return 0
+    return deliver(chosen["id"], chosen["name"], chosen["artist"])
 
 
 if __name__ == "__main__":

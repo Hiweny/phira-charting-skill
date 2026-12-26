@@ -27,6 +27,13 @@
 | 曲绘 | `assets/illustrations/曲名.png` | 建议 ≥1280px；没有就先留空，Phira 会显示底色 |
 | 工程 | `charts/曲名-IN12/` | 目录名带难度，方便一张曲子做多个难度 |
 
+**素材一条命令备齐**（音频无损 + 封面裁好的曲绘 + 歌词）：
+
+```powershell
+python tools\fetch_music.py "曲名" --artist "作者" --out ..\assets\songs `
+  --cover-dir ..\assets\illustrations --lrc-dir ..\assets\lyrics
+```
+
 同时记下三件事，后面写谱要用：**时长**、**BPM**（有变速就记变化点）、**offset**（音频开头的静音，用编辑器波形对）。
 
 ---
