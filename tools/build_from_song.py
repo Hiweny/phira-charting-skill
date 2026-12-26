@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "phira-charting-skill", "tools"))
 
 from chart_builder import Chart, event  # noqa: E402
-from chartlib import lane, smooth_jumps  # noqa: E402
+from patterns import motif_x, section_motif, dedupe_and_limit_jumps  # noqa: E402
 import geometry as geo  # noqa: E402
 
 
@@ -54,9 +54,16 @@ def build(args):
     main.movey([event(0, 1.0, 0, 0)])
     main.rotate([event(0, 1.0, 0, 0)])
     main.alpha([event(0, 1.0, 255, 255)])
-    for note in main.notes:
-        pass
-
+    # 三条"有音符"的演奏线：主线自上而下，左线偏左，右线自下而上。
+    # 社区谱的空间感来自音符也属于不同线，而不只是后台装饰线多。
+    left = chart.add_line("PlayLeft", group=0)
+    right = chart.add_line("PlayRight", group=0)
+    for line, y, deg in ((left, 60, -8), (right, -60, 8)):
+        line.speed([event(0, 1.0, 10.0, 10.0)])
+        line.movey([event(0, 1.0, y, y)])
+        line.rotate([event(0, 1.0, deg, deg)])
+        line.alpha([event(0, 1.0, 255, 255)])
+    play_lines = [main, left, right]
     rays = [chart.add_line(f"Ray{i:02d}", group=chart.add_group("Rays")) for i in range(12)]
     frame = [chart.add_line(f"Frame{i}", group=chart.add_group("Frame")) for i in range(4)]
     orbits = [chart.add_line(f"Orbit{i}", group=chart.add_group("Orbit")) for i in range(2)]
@@ -69,33 +76,54 @@ def build(args):
     for line in frame:
         geo.pulse(line, 0, total, period=8, peak=90)
 
-    # 每个段落按自己的能量选演出：高能段星芒，低能段公转
+    labels = analysis.get("structure", {}).get("energy_labels", [])
+    # 每个段落按能量选演出和键型母题；每隔 8 拍镜像一次，避免整段复读。
     for index, (name, start, end) in enumerate(sections):
         span = max(1.0, end - start)
-        high = span > 20 and index % 2 == 1
+        energy = labels[index] if index < len(labels) else ("high" if span > 20 and index % 2 else "mid")
+        high = energy == "high"
+        motif = section_motif(index, energy)
         if high:
-            beats = [b for b in range(int(start), int(end), 4)]
-            geo.starburst(rays, start, beats, duration=0.45, alpha=170)
-            geo.sweep(orbits[0], start, start + 4, -60, 60)
+            if args.style == "starburst":
+                beats = [b for b in range(int(start), int(end), 4)]
+                geo.starburst(rays, start, beats, duration=0.45, alpha=170)
+                geo.sweep(orbits[0], start, start + 4, -60, 60)
+            else:
+                geo.orbit(orbits[0], start, end, cx=0, cy=0, radius=300, samples=48, turns=4)
+                geo.spin(orbits[1], start, min(end, start + 8), turns=2)
         else:
             geo.orbit(orbits[0], start, end, cx=-120, cy=40, radius=280, samples=32, turns=2)
-        # 主线音符：高能段 1/4，低能段 1/2 或 1 拍
-        step = 0.25 if high else (0.5 if span > 12 else 1.0)
+        step = 0.25 if high else (0.5 if energy == "mid" else 1.0)
         i = 0
-        b = start
+        b = math.ceil(start)  # 对齐整拍网格，否则小数段起点会让"每 4 拍双押"永远不触发
         while b < end - 1e-6:
-            if step <= 0.25 and abs(b - round(b)) < 1e-6 and int(round(b)) % 4 == 0:
-                main.tap(b, -184)
-                main.tap(b, 184)
-            elif i % 8 == 7 and step >= 0.5:
-                main.flick(b, lane(i + 2))
-            elif i % 32 == 24:
-                main.hold(b, b + 1.0, lane(i))
+            phrase = int((b - start) // 8)
+            mirror = phrase % 2 == 1
+            # 每个 8 拍乐句换母题；同一母题也不连续复读两遍。
+            phrase_motif = section_motif(index + phrase, energy)
+            x = motif_x(phrase_motif, i, phrase, mirror)
+            if phrase % 3 == 0:
+                line = main
+            elif phrase % 3 == 1:
+                # 不按 x 把左右手"锁死"在某条线上；让每条演奏线都经历跨侧与回位。
+                line = play_lines[(i // 2) % 3]
+            else:
+                line = play_lines[i % 3]
+            above = -1 if line is right else 1
+            if high and abs(b - round(b)) < 1e-6 and int(round(b)) % 4 == 0:
+                main.tap(b, -184 if not mirror else 184)
+                main.tap(b, 184 if not mirror else -184)
+            elif (i % 24 == 20 and energy == "low") or (i % 32 == 20 and energy == "mid"):
+                line.hold(b, min(b + 1.0, end), x, above=above)
                 b += 1.0
                 i += 1
                 continue
+            elif i % 16 == 15:
+                line.flick(b, x, above=above)
+            elif (high and i % 8 in (3, 6)) or (energy == "mid" and i % 4 == 2) or (energy == "low" and i % 4 == 2):
+                line.add_note(4, b, None, x, above=above)
             else:
-                main.tap(b, lane(i))
+                line.tap(b, x, above=above)
             i += 1
             b += step
 
@@ -104,7 +132,7 @@ def build(args):
     else:
         geo.lissajous(curve, total * 0.55, total * 0.55 + 8, ax=320, ay=220, fx=3, fy=2, samples=64)
 
-    smooth_jumps(chart)
+    dedupe_and_limit_jumps(chart)
     # RPE 默认可见时间是 0.0；0 会按"0 秒可见"渲染成一片方块/白点，统一补 999999
     for line in chart.lines:
         for note in line.notes:

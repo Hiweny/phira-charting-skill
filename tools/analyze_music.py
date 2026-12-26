@@ -95,6 +95,9 @@ def detect_onsets(y, sr) -> Dict[str, Any]:
         "drum_peaks": int(len(drum)),
         "default_times_sample": [round(float(t), 3) for t in default[:20]],
         "drum_times_sample": [round(float(t), 3) for t in drum[:20]],
+        # 完整 onset 时间轴供谱面生成器量化；sample 字段保留给快速查看。
+        "default_times": [round(float(t), 3) for t in default],
+        "drum_times": [round(float(t), 3) for t in drum],
     }
 
 

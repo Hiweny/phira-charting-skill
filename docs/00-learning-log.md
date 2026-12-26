@@ -598,3 +598,13 @@ RPE 编辑器对这种 note 仍然参与自动判定（所以 combo 增长），
 `validate_chart.py` 新增两条硬错误：任何 note 的 endTime 早于 startTime；Tap/Flick 用零拍占位。
 
 教训：**"combo 在涨"不能证明"画面正确"，渲染验收和逻辑统计必须分开。**
+
+## 2026-12-27 凌晨（四）：从"几何"进入"键型与双手"
+
+- 新增 `pattern_mine.py`，十张社区谱统计：有音符线中位数 19.5、同键续打 13.7%、跨侧 44.6%、
+  高频 8 连键母题复读 7.5 次。旧生成器的问题是全曲 lane(i)、99% Tap、只有一条音符线。
+- 新增 `patterns.py`：6 种母题，每 8 拍换母题并镜像；`dedupe_and_limit_jumps` 不再破坏同键连打。
+- `build_from_song.py` 现在用 3 条演奏线（其中一条自下而上）+ 19 条演出线，段落起点对齐整拍，
+  正拍双押、句尾 Flick、低/中能段 Hold，Drag 进入常态。样谱从 99% Tap 变为约 70% Tap + 23% Drag。
+- `analyze_music.py` 保存完整 onset 时间轴，供下一步做"重音→双押/Flick"映射。
+- 详见 `docs/04-reference/26-playability-pattern-mining.md`。
