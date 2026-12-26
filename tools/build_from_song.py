@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "phira-charting
 from chart_builder import Chart, event  # noqa: E402
 from patterns import motif_x, section_motif, dedupe_and_limit_jumps  # noqa: E402
 from phrase_engine import plan_phrases, summary as phrase_summary  # noqa: E402
+from formations import create_cast, place_note  # noqa: E402
 import geometry as geo  # noqa: E402
 
 
@@ -104,12 +105,17 @@ def build(args):
             for phrase in phrases_by_section.get(index, []):
                 mirror = phrase["index"] % 2 == 1
                 primary = play_lines[phrase["primary_line"]]
+                cast_lines, cast_kind = create_cast(chart, phrase)
                 for j, item in enumerate(phrase["notes"]):
                     b = item["beat"]
                     x = motif_x(phrase["motif"], j, phrase["index"], mirror)
                     # 一句 mainly 留在一条载线，句尾 1/4 才交接，避免无引导地每键换线。
                     line = primary if j < max(1, len(phrase["notes"]) * 3 // 4) else play_lines[(phrase["primary_line"] + 1) % 3]
                     above = -1 if line is right else 1
+                    cast_line, cast_x, cast_above, cast_screen_x = place_note(cast_lines, cast_kind, j, x)
+                    screen_x = x
+                    if cast_line is not None:
+                        line, x, above, screen_x = cast_line, cast_x, cast_above, cast_screen_x
                     kind = item["kind"]
                     if kind == "hold":
                         line.hold(b, b + item.get("duration", 1.0), x, above=above)
@@ -118,9 +124,13 @@ def build(args):
                     elif kind == "drag":
                         line.add_note(4, b, None, x, above=above)
                     elif high and item["accent"] and j > 0 and j % 8 == 0:
-                        # 只给少量重音双押，不把每个鼓 onset 都放大。
-                        main.tap(b, -184 if not mirror else 184)
-                        main.tap(b, 184 if not mirror else -184)
+                        # 重音双押也保留几何顶点：静态句用双押，运动线组用 Flick。
+                        if line is main:
+                            main.tap(b, -184 if not mirror else 184)
+                            main.tap(b, 184 if not mirror else -184)
+                        else:
+                            # 几何线组本身已在跑动；重音用 Flick 强调，不再塞入第三只手。
+                            line.flick(b, x, above=above)
                     else:
                         line.tap(b, x, above=above)
             continue
@@ -169,7 +179,7 @@ def build(args):
     for line in chart.lines:
         for note in line.notes:
             note["visibleTime"] = 999999
-            note["size"] = 0.5 if line is not main else 1
+            note["size"] = 0.75 if line.name.startswith("Cast-") else (0.5 if line is not main else 1)
             note["alpha"] = 255
             note["speed"] = 1
     chart.phrase_plans = phrase_plans
