@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""8 拍乐句计划：先把 onset 量化成候选，再决定取舍、重音和键型。
+
+不负责判断“采的是哪种乐器”。没有分轨证据时只使用 pulse/accent/mixed。
+每个 note 都保留 origin：onset / drum+onset / grid-fill，便于审计生成器是否只铺网格。
+"""
+import json
+import math
+
+
+def _sections(analysis, bpm):
+    bounds = analysis.get('structure', {}).get('boundaries') or [(0, analysis['duration_seconds'])]
+    labels = analysis.get('structure', {}).get('energy_labels') or []
+    return [(i, s * bpm / 60.0, e * bpm / 60.0,
+             labels[i] if i < len(labels) else 'mid')
+            for i, (s, e) in enumerate(bounds)]
+
+
+def _onset_slots(analysis, bpm, start, end):
+    ons = analysis.get('onsets') or {}
+    default = ons.get('default_times') or []
+    drums = ons.get('drum_times') or []
+    slots = {}
+    for source, times, weight in (('onset', default, 1.0), ('drum', drums, 1.25)):
+        for sec in times:
+            raw = float(sec) * bpm / 60.0
+            if raw < start or raw >= end:
+                continue
+            b = round(raw * 4) / 4
+            # 偏差过大的 onset 不硬吸到网格；留给后续人工/更细分网格。
+            if abs(raw - b) > 0.18 or b < start or b >= end:
+                continue
+            row = slots.setdefault(b, {'beat': b, 'score': 0.0, 'sources': set(), 'raw_error': []})
+            row['score'] += weight
+            row['sources'].add(source)
+            row['raw_error'].append(abs(raw - b))
+    out = []
+    for b, row in slots.items():
+        # 正拍只加很小的优先级，防止网格压过真正的 onset 强度。
+        downbeat = abs(b - round(b)) < 1e-6
+        score = row['score'] + (0.12 if downbeat else 0)
+        out.append({'beat': b, 'score': score, 'sources': sorted(row['sources']),
+                    'origin': '+'.join(sorted(row['sources'])),
+                    'accent': bool(downbeat or score >= 2.4),
+                    'quantize_error_beats': round(max(row['raw_error']), 4)})
+    return sorted(out, key=lambda n: n['beat'])
+
+
+def _fill_grid(start, end, energy, selected):
+    existing = set(n['beat'] for n in selected)
+    step = 0.5 if energy == 'high' else 1.0 if energy == 'mid' else 2.0
+    b = math.ceil(start / step) * step
+    out = list(selected)
+    while b < end - 1e-6:
+        if b not in existing and not any(abs(b - x) < 0.25 for x in existing):
+            out.append({'beat': b, 'score': 0.0, 'sources': [], 'origin': 'grid-fill',
+                        'accent': abs(b - round(b)) < 1e-6, 'quantize_error_beats': None})
+            existing.add(b)
+        b += step
+    return sorted(out, key=lambda n: n['beat'])
+
+
+def plan_phrases(analysis, bpm):
+    ons = analysis.get('onsets') or {}
+    if not ons.get('default_times') or not ons.get('drum_times'):
+        raise ValueError('analysis.json 缺少完整 default_times/drum_times；请用当前 analyze_music.py 重新分析，不能用前 20 个 sample 假装全曲 onset')
+    phrases = []
+    phrase_index = 0
+    for section_index, sec_start, sec_end, energy in _sections(analysis, bpm):
+        start = math.ceil(sec_start)
+        while start < sec_end - 0.5:
+            end = min(start + 8, math.floor(sec_end))
+            if end - start < 1:
+                break
+            candidates = _onset_slots(analysis, bpm, start, end)
+            cap = {'high': 28, 'mid': 18, 'low': 9}.get(energy, 18)
+            if len(candidates) > cap:
+                chosen = sorted(candidates, key=lambda n: (-n['score'], n['beat']))[:cap]
+                candidates = sorted(chosen, key=lambda n: n['beat'])
+            minimum = {'high': 12, 'mid': 6, 'low': 2}.get(energy, 6)
+            if len(candidates) < minimum:
+                candidates = _fill_grid(start, end, energy, candidates)
+
+            notes = []
+            for i, n in enumerate(candidates):
+                n = dict(n)
+                gap = n['beat'] - candidates[i - 1]['beat'] if i else 99
+                # Drag 用于弱细分连接；Flick 只给句尾重音；Hold 只给句尾留白。
+                n['kind'] = 'tap'
+                if i == len(candidates) - 1 and energy in ('low', 'mid') and end - n['beat'] >= 1 and (energy == 'low' or phrase_index % 2 == 0):
+                    n['kind'] = 'hold'
+                    n['duration'] = min(2.0, end - n['beat'])
+                elif i == len(candidates) - 1 and len(candidates) >= 3 and (n['accent'] or energy == 'high') and energy != 'low':
+                    n['kind'] = 'flick'
+                elif i and gap <= 0.5 and not n['accent'] and i % 4 in (1, 2):
+                    n['kind'] = 'drag'
+                notes.append(n)
+
+            phrases.append({
+                'index': phrase_index, 'section': section_index,
+                'start': start, 'end': end, 'energy': energy,
+                'motif': ('pingpong' if energy == 'high' else 'breathe' if energy == 'low' else
+                          ('stair', 'zigzag', 'anchor', 'stream')[phrase_index % 4]),
+                'primary_line': phrase_index % 3,
+                'focus': ('expand' if energy == 'high' else 'hold-and-release' if energy == 'low' else 'travel'),
+                'rhythm_source': 'mixed' if any(len(n['sources']) > 1 for n in notes) else 'pulse',
+                'notes': notes,
+            })
+            phrase_index += 1
+            start = end
+    return phrases
+
+
+def summary(phrases):
+    notes = [n for p in phrases for n in p['notes']]
+    origins = {}
+    kinds = {}
+    for n in notes:
+        origins[n['origin']] = origins.get(n['origin'], 0) + 1
+        kinds[n['kind']] = kinds.get(n['kind'], 0) + 1
+    return {'phrases': len(phrases), 'notes': len(notes), 'origins': origins, 'kinds': kinds,
+            'onset_ratio': round(sum(v for k, v in origins.items() if k != 'grid-fill') / max(1, len(notes)), 4)}
+
+
+def markdown(phrases):
+    s = summary(phrases)
+    out = ['# 8 拍乐句计划', '',
+           f'- 乐句 {s["phrases"]}；计划音符 {s["notes"]}；onset 量化占比 {s["onset_ratio"]:.1%}',
+           f'- 类型：{s["kinds"]}', f'- 来源：{s["origins"]}', '',
+           '| # | 拍区间 | 能量 | 母题 | 主线 | notes | onset | grid-fill | 焦点 |',
+           '|---:|---:|---|---|---:|---:|---:|---:|---|']
+    for p in phrases:
+        onset = sum(n['origin'] != 'grid-fill' for n in p['notes'])
+        fill = len(p['notes']) - onset
+        out.append(f'| {p["index"]} | {p["start"]:g}–{p["end"]:g} | {p["energy"]} | {p["motif"]} | {p["primary_line"]} | {len(p["notes"])} | {onset} | {fill} | {p["focus"]} |')
+    return '\n'.join(out) + '\n'
+
+
+if __name__ == '__main__':
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('analysis')
+    ap.add_argument('--bpm', type=float)
+    ap.add_argument('--out')
+    args = ap.parse_args()
+    analysis = json.load(open(args.analysis, encoding='utf-8'))
+    bpm = args.bpm or analysis['bpm']['detected']
+    phrases = plan_phrases(analysis, bpm)
+    text = markdown(phrases)
+    if args.out:
+        open(args.out, 'w', encoding='utf-8').write(text)
+        open(args.out.rsplit('.', 1)[0] + '.json', 'w', encoding='utf-8').write(json.dumps({'summary': summary(phrases), 'phrases': phrases}, ensure_ascii=False, indent=2))
+    print(text)
