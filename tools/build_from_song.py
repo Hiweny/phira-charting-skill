@@ -107,7 +107,8 @@ def build(args):
                 primary = play_lines[phrase["primary_line"]]
                 cast_lines, cast_kind = create_cast(chart, phrase)
                 for j, item in enumerate(phrase["notes"]):
-                    b = item["beat"]
+                    # 网格只组织乐句；真实落音保留 onset 微小时值，grid-fill 没有 raw_beat 时才用网格。
+                    b = item.get("raw_beat", item["beat"])
                     x = motif_x(phrase["motif"], j, phrase["index"], mirror)
                     # 一句 mainly 留在一条载线，句尾 1/4 才交接，避免无引导地每键换线。
                     line = primary if j < max(1, len(phrase["notes"]) * 3 // 4) else play_lines[(phrase["primary_line"] + 1) % 3]
@@ -123,11 +124,16 @@ def build(args):
                         line.flick(b, x, above=above)
                     elif kind == "drag":
                         line.add_note(4, b, None, x, above=above)
-                    elif high and item["accent"] and j > 0 and j % 8 == 0:
-                        # 重音双押也保留几何顶点：静态句用双押，运动线组用 Flick。
-                        if line is main:
-                            main.tap(b, -184 if not mirror else 184)
-                            main.tap(b, 184 if not mirror else -184)
+                    elif high and item["accent"] and j > 0 and j % (2 if cast_kind == "anchor" else 8) == 0:
+                        # 静态重音吸到计划正拍形成双押；运动线组保留 raw onset，用 Flick 强调。
+                        if cast_kind == "anchor":
+                            b = item["beat"]
+                            if line is main:
+                                main.tap(b, -184 if not mirror else 184)
+                                main.tap(b, 184 if not mirror else -184)
+                            else:
+                                line.tap(b, x, above=above)
+                                main.tap(b, -184 if screen_x >= 0 else 184)
                         else:
                             # 几何线组本身已在跑动；重音用 Flick 强调，不再塞入第三只手。
                             line.flick(b, x, above=above)
