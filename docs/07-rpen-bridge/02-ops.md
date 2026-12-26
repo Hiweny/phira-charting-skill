@@ -12,6 +12,18 @@ node tools/rpen_bridge/rpen.mjs eval '<表达式>'    # 直接改页面（逃生
 
 通用开关：`--port 9222`（或环境变量 `RPEN_DEBUG_PORT`）。
 
+## 落盘（新增，CLI 侧命令，不是模组 op）
+
+| 命令 | 作用 |
+|---|---|
+| `dump <目录> [--song f] [--illustration f] [--name/--level/--difficulty/--charter/--composer/--illustrator v]` | 把编辑器当前谱面写成磁盘工程：`chart.json` + 自动生成 `info.yml`（`format: rpe`）+ 素材副本；并报告缺哪样素材、下一步该跑什么 |
+
+为什么要它：`save` 只写进编辑器自己的谱面库，**编辑器一关就等于把成果锁在里面**。
+`dump` 之后工程在 `charts/`，随时可关编辑器，后续打包用 `python tools/pack_phira.py <目录>`。
+
+注意：`dump` 会用 `get {path:''}` 整份取谱面（这里先 `JSON.stringify` 再回传，避开 CDP 深拷贝对非 JSON 值的限制），
+大谱面（几万音符）会慢一点，属正常。
+
 ## 只读
 
 | op | 参数 | 返回 |

@@ -383,6 +383,39 @@
 
 ---
 
+## 2026-12-26
+### 打通交付：谱面 → Phira 可直接导入的 zip（实测，不再是"应该能行"）
+- 从源码确认 `prpr/src/info.rs` 的 `ChartInfo`：`chart` / `music` / `illustration` 三个**路径字段**决定读哪个文件，
+  默认值分别是 `chart.json` / `song.mp3` / `background.png`；`format` 枚举 `rpe|pec|pgr|pbc`。
+- 实测（Phira v0.8.3 windows x86_64 桌面端）：`examples/minimal` **平铺 zip**（`info.yml`+`chart.json`+`song.wav`+`illustration.png`
+  都在根目录，不套文件夹）→ 「谱面库 → +」选中 → 本地列表出现 `Minimal Demo / IN 1` → 播放跑完 → 结算页
+  `MAX COMBO 0/18`、`MISS 17`、`误差 +243ms`。**结构、解析、载入、判定全通**。
+- 新脚本 `tools/pack_phira.py`：卡 `info.yml` 存在、`chart.json` 可解析且判定线非空、`music`/`illustration` 文件存在，再平铺打包。
+  与老 `package_chart.sh` 同逻辑，但能在没有 bash 的 Windows 上跑。
+
+### 新工具：`rpen.mjs dump`（落盘，随时可关编辑器）
+- 之前只有 `save`（写编辑器自己的库），**没有把谱面写回磁盘**的手段，导致"做完必须留着编辑器"。
+- `dump <dir> --song <file> --illustration <file>`：取编辑器当前谱面 → `chart.json` + 自动生成 `info.yml`（`format: rpe`）
+  + 素材副本；同时报告缺哪样素材和下一步命令。每做完一段 dump 一次＝自动存盘。
+
+### 新文档（都在 `docs/08-editor-authoring/` 与 `docs/09-delivery/`）
+- `08/03-agent-driven.md`：agent 全流程（素材落位 → 骨架 → `setfile` 导入 → `script` 分段 → `shots` 验收五问 →
+  `dump` 落盘 → `pack_phira.py` → Phira 实玩），含打断协议与时间预算。
+- `08/04-choreography.md`：把"表演"拆成节奏/音符/判定线/特效四层，给段落模板与五个高级感来源，
+  以及"读→量化→仿写→变奏"四步复现精品谱。
+- `09/00-phira-package.md`：zip 结构、`info.yml` 字段表、导入步骤、实测记录、失败对照、桌面端操作（鼠标触点）。
+
+### 被主人纠正的点
+- 主人不要"PEZ 那种导出"，要的是**能直接导入 Phira 游玩的 zip**——交付口径以 Phira 能认的平铺 zip 为准。
+- 主人明确"算了还是交给 agent 来制谱"：手册（`01-manual.md`）保留，但主线改成 agent 端到端 + 实时视觉验收。
+
+### 未解 / 下一步
+- [ ] `setfile` 一次给"谱面+音频+曲绘"三件时，音频是否稳定绑定，还没在同一张真谱上复验；
+- [ ] Phira 桌面端只验到"能导入能跑完"，真机手感仍要手机/平板；
+- [ ] 段落级"自动对拍"（用 `audio_analyze` 的起音候选直接生成草稿）还没接进 `03-agent-driven` 的流程里。
+
+---
+
 ## 模板（以后每条照这个写）
 
 ```text

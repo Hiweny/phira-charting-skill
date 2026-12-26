@@ -45,7 +45,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 | 怎么干 | 用 `tools/chart_builder.py` 直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上 `shot` 截图 |
 | 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
 | 验证 | `selfcheck.sh`（结构→指标→联系表） | 编辑器真实画面 + 顶栏「渲染」出视频 |
-| 交付 | `package_chart.sh` → zip | 编辑器「导出」→ PEZ |
+| 交付 | `package_chart.sh` → zip | `dump` 落盘 + `pack_phira.py` 出 zip |
 | 读什么 | 本文件 §1–§11 + `docs/03-workflow/` | [`docs/08-editor-authoring/`](docs/08-editor-authoring/00-index.md) |
 
 **"量"用 A，"味"用 B。** 典型一轮：A 铺骨架 → 存 `chart.json` → B 打开它调味、看画面 →
@@ -53,6 +53,19 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 审美契约（`docs/03-workflow/06-art-contract.md`）与验收标准（`docs/06-qc/`）。
 
 下面 §1–§11 是**两条线都适用**的硬规则、十阶段与原则；B 线的操作细节在 `docs/07-rpen-bridge/`。
+
+### 一条龙（主人只发一首歌时，按这个跑完再说话）
+
+```
+素材落位 → 骨架 → setfile 导入 → 分段 script 写 + shots 截图验收 → dump 落盘 → pack_phira.py 出 zip → Phira 导入实玩
+```
+
+- 流程与判据（含"验收五问"、打断协议、时间预算）：[`docs/08-editor-authoring/03-agent-driven.md`](docs/08-editor-authoring/03-agent-driven.md)
+- 怎么让谱有味道（段落模板、层叠/缓动/镜头感、仿精品谱四步法）：[`docs/08-editor-authoring/04-choreography.md`](docs/08-editor-authoring/04-choreography.md)
+- 出包与实机验收（zip 结构、`info.yml` 字段、失败对照）：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)
+
+**交付口径**：给主人的最终产物是**平铺 zip**（`info.yml` + `chart.json` + 音频 + 曲绘，全在根目录），
+能被他直接「Phira → 谱面库 → +」导入游玩；不是 PEZ，也不是编辑器库里的项目。
 
 ---
 

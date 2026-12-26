@@ -29,6 +29,9 @@
 | 查字段类型、源码在哪 | [`05-resources/01-links.md`](05-resources/01-links.md) | `rpen.mjs cmd '{"name":"editor_source"}'` |
 | 接手仓库、别弄坏已有内容 | [`../AGENTS.md`](../AGENTS.md) | — |
 | **手动在编辑器里制谱（学操作）** | [`08-editor-authoring/01-manual.md`](08-editor-authoring/01-manual.md) | 打开 RPE Next |
+| **一首歌全交给 agent 做完**（导入→分段→验收→落盘→打包） | [`08-editor-authoring/03-agent-driven.md`](08-editor-authoring/03-agent-driven.md) | `setfile` → `shots` → `dump` → `pack_phira.py` |
+| **让谱"有味道"**：段落编排、甩线、层叠、仿精品谱 | [`08-editor-authoring/04-choreography.md`](08-editor-authoring/04-choreography.md) | `cmd trajectory_generate / curve_notes / event_shake` |
+| **出包给 Phira 玩**（zip 结构、info.yml、导入、失败对照） | [`09-delivery/00-phira-package.md`](09-delivery/00-phira-package.md) | `python tools/pack_phira.py` |
 | 编辑器路线怎么和代码路线分工 | [`08-editor-authoring/00-index.md`](08-editor-authoring/00-index.md) | — |
 | 挑 / 装模组（内置与市场） | [`08-editor-authoring/02-market-mods.md`](08-editor-authoring/02-market-mods.md) | 顶栏「模组」 |
 | 别的 agent / 脚本能不能接管编辑器 | [`07-rpen-bridge/05-who-can-drive.md`](07-rpen-bridge/05-who-can-drive.md) | `127.0.0.1:9222/json/list` |
@@ -46,7 +49,8 @@
 | `docs/05-resources/` | **外部**：链接、曲源、素材 | — |
 | `docs/06-qc/` | **验收**：怎么证明它好了 | — |
 | `docs/07-rpen-bridge/` | **桥接这条通道**：能干什么、谁都能接、排错 | — |
-| `docs/08-editor-authoring/` | **编辑器路线**：手动怎么制谱、实时编排循环、模组怎么挑 | 不是代码线的替代 |
+| `docs/08-editor-authoring/` | **编辑器路线**：手动怎么制谱、实时编排循环、模组怎么挑、agent 全流程、表演编排 | 不是代码线的替代 |
+| `docs/09-delivery/` | **交付**：出 zip、导 Phira、实机验收、失败对照 | 不是格式规范（格式在 `01-format/`） |
 | `docs/00-learning-log.md` | **时间线**：谁在哪天试了什么、错了什么 | 只追加，不改旧条目 |
 
 ---

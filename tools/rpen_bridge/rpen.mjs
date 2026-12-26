@@ -10,12 +10,13 @@
 //   node tools/rpen_bridge/rpen.mjs shot frames/00.png
 //   node tools/rpen_bridge/rpen.mjs shots frames/sec1 --beats 8,12,16 --preview
 //   node tools/rpen_bridge/rpen.mjs setfile "#file-input" chart.json   # 打开磁盘上的谱面
+//   node tools/rpen_bridge/rpen.mjs dump charts/歌名 --song assets/songs/x.mp3 --illustration assets/illustrations/x.png
 //   node tools/rpen_bridge/rpen.mjs eval "return window.rpenBridge.ops"
 //
 // 依赖：Node 18+（用全局 fetch / WebSocket）。不引三方包。
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { dirname, basename } from 'node:path';
 
 const args = process.argv.slice(2);
 const portFlag = args.findIndex(a => a === '--port');
@@ -153,6 +154,82 @@ async function main() {
       }
     } finally { cdp.close(); }
     print(saved);
+    return;
+  }
+
+  if (command === 'dump') {
+    // 落盘：把编辑器里当前的谱面写成磁盘工程（chart.json + info.yml + 素材），
+    // 这样编辑器随时可以关掉，后续打包/改稿都不再依赖它。
+    const raw = rest.slice();
+    const flag = name => { const index = raw.indexOf(name); return index >= 0 ? raw.splice(index, 2)[1] : null; };
+    const songSrc = flag('--song');
+    const illusSrc = flag('--illustration');
+    const overrides = {
+      difficulty: flag('--difficulty'),
+      level: flag('--level'),
+      charter: flag('--charter'),
+      composer: flag('--composer'),
+      illustrator: flag('--illustrator'),
+      name: flag('--name'),
+    };
+    const dir = raw[0];
+    if (!dir) throw new Error('dump 需要输出目录，例：dump charts/曲名');
+    const page = await findTarget();
+    const cdp = await new Cdp(page.webSocketDebuggerUrl).open();
+    let chart;
+    try {
+      // 先序列化成字符串再回传，避免 CDP 深拷贝遇到非 JSON 值报错
+      const text = await evaluate(cdp, `(async () => JSON.stringify(await window.rpenBridge.call('get', { path: '' })))()`);
+      chart = JSON.parse(text);
+    } finally { cdp.close(); }
+    if (!chart || !chart.judgeLineList) throw new Error('拿到的不是谱面对象（编辑器里没开谱面？）');
+
+    const meta = chart.META ?? {};
+    const yaml = value => '"' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    const fromLevel = String(meta.level ?? '').match(/(\d+(?:\.\d+)?)/);
+    const difficulty = overrides.difficulty ?? (fromLevel ? fromLevel[1] : '10');
+    const songName = songSrc ? basename(songSrc) : basename(String(meta.song ?? 'song.mp3').replace(/\\/g, '/'));
+    const illusName = illusSrc
+      ? basename(illusSrc)
+      : basename(String(meta.illustration ?? meta.background ?? 'illustration.png').replace(/\\/g, '/'));
+
+    await mkdir(dir, { recursive: true });
+    await writeFile(`${dir}/chart.json`, JSON.stringify(chart));
+    if (songSrc) await copyFile(songSrc, `${dir}/${songName}`);
+    if (illusSrc) await copyFile(illusSrc, `${dir}/${illusName}`);
+
+    const info = [
+      `name: ${yaml(overrides.name ?? meta.name ?? 'Untitled')}`,
+      `difficulty: ${difficulty}`,
+      `level: ${yaml(overrides.level ?? meta.level ?? 'IN 1')}`,
+      `charter: ${yaml(overrides.charter ?? meta.charter ?? '')}`,
+      `composer: ${yaml(overrides.composer ?? meta.composer ?? '')}`,
+      `illustrator: ${yaml(overrides.illustrator ?? meta.illustrator ?? meta.charter ?? '')}`,
+      'chart: chart.json',
+      'format: rpe',
+      `music: ${yaml(songName)}`,
+      `illustration: ${yaml(illusName)}`,
+      'previewStart: 0.0',
+      'aspectRatio: 1.7777778',
+      'backgroundDim: 0.6',
+      'lineLength: 6.0',
+      `offset: ${Number(meta.offset ?? 0)}`,
+      'intro: ""',
+      '',
+    ].join('\n');
+    await writeFile(`${dir}/info.yml`, info);
+
+    const missing = [];
+    if (!songSrc) missing.push(`音乐（META.song = ${meta.song ?? '空'}，用 --song 指定）`);
+    if (!illusSrc) missing.push(`曲绘（META.illustration = ${meta.illustration ?? '空'}，用 --illustration 指定）`);
+    print({
+      dir,
+      wrote: ['chart.json', 'info.yml', ...(songSrc ? [songName] : []), ...(illusSrc ? [illusName] : [])],
+      lines: chart.judgeLineList.length,
+      notes: chart.judgeLineList.reduce((sum, line) => sum + (line.notes?.length ?? 0), 0),
+      missing,
+      next: `python tools/pack_phira.py ${dir}`,
+    });
     return;
   }
 

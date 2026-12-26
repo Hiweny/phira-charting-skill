@@ -16,13 +16,28 @@
 | 适合 | 从 0 造一张谱；几百个音符的批量铺排；精确到 1/16 拍的事件阵列；版本可 diff、可复现 | 调手感、调演出、找"味道"；改轨迹曲线；看真实渲染长什么样 |
 | 入口 | `tools/chart_builder.py` + `tools/selfcheck.sh` | `tools/rpen_bridge/rpen.mjs` + `mods/rpen-bridge` |
 | 验证 | `validate_chart.py` → `preview_render.py`（离屏近似） | 编辑器真实渲染 → `shot` 截图 |
-| 交付 | `package_chart.sh` → zip 导入 Phira | 编辑器里 `save` / 导出 |
+| 交付 | `package_chart.sh` → zip 导入 Phira | `dump` 落盘 + `pack_phira.py` 出 zip |
 | 文档 | `SKILL.md` §2 十阶段 + `docs/03-workflow/` | `docs/07-rpen-bridge/` |
 
 **混用（推荐）**：路线 A 铺骨架（音符密度、判线分组、事件基线都靠代码算准）→ 存 `chart.json` →
 路线 B 打开它，在这里调演出、看画面、微调手感 → 截图给自己看 → 满意后回到 A 打包。
 
 > 判断口诀：**"量"用 A（几十上百个物件、要对称、要精确），"味"用 B（一条曲线的弧度、一次甩线的时机）。**
+
+### 全流程一条龙（主人丢一首歌过来时照这个跑）
+
+```powershell
+cd D:\nothing\phira制谱项目\phira-charting-skill
+# 1 素材落位：assets/songs/曲名.mp3、assets/illustrations/曲名.png
+# 2 骨架：复制 examples/minimal → charts/曲名-IN12，改 META/BPMList
+node tools\rpen_bridge\rpen.mjs setfile "#file-input" ..\charts\曲名-IN12\chart.json ..\assets\songs\曲名.mp3 ..\assets\illustrations\曲名.png
+node tools\rpen_bridge\rpen.mjs shots ..\frames\曲名-a1 --beats 8,12,16,20 --preview   # 分段验收
+node tools\rpen_bridge\rpen.mjs dump ..\charts\曲名-IN12 --song ..\assets\songs\曲名.mp3 --illustration ..\assets\illustrations\曲名.png
+python tools\pack_phira.py ..\charts\曲名-IN12 --out ..\exports\曲名-IN12.zip
+```
+
+细节、验收判据、打断协议：[`docs/08-editor-authoring/03-agent-driven.md`](docs/08-editor-authoring/03-agent-driven.md)。
+交付格式与 Phira 实机验收：[`docs/09-delivery/00-phira-package.md`](docs/09-delivery/00-phira-package.md)。
 
 ---
 
@@ -65,13 +80,18 @@
 
 ```
 charts/     在做的谱面工程（一曲子一文件夹，含 _qc/）
+exports/    出好的 Phira zip（可直接导入游玩，按曲名-难度命名）
 samples/    参考谱、社区取样（只读学习，不二次分发）
 assets/     原始素材：songs / illustrations / fonts / textures
 frames/     截图与联系表（验收证据，可随时删）
+phira-desktop/  Phira 本体（v0.8.3 免安装，仅用于最后一关验收）
 ```
 
 **素材只进 `assets/`，工程只进 `charts/`，截图只进 `frames/`。** 别把音频拷进 `charts/`——
 换歌时你会分不清哪个是源。
+
+> 补充（2026-12-26）：`dump` 会把音频/曲绘**副本**写进 `charts/曲名-IN12/`，这是为了让工程能独立打包。
+> 规则不变：**源文件在 `assets/`，`charts/` 里的副本不当源改**。
 
 ### 模组现状
 
