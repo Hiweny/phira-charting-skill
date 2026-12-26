@@ -320,6 +320,8 @@ class Line:
         self.bpm_factor = float(bpm_factor)
         self.notes: List[Dict[str, Any]] = []
         self.extended: Dict[str, Any] = {}
+        self.extra_layers: List[Dict[str, Any]] = []  # 第 2..n 个 eventLayer（原样透传）
+        self.extra_events: Dict[str, Any] = {}  # 主层里除五大事件外的其它事件（文字/光圈/GIF…）
         self.is_gif = False
         self.is_cover = 0
         self.default_end: Any = 3600  # 单点事件的默认结束时间（拍）
@@ -476,7 +478,8 @@ class Line:
                 "moveYEvents": self._movey,
                 "rotateEvents": self._rotate,
                 "speedEvents": speed_events,
-            }],
+                **self.extra_events,
+            }, *self.extra_layers],
             "extended": self.extended,
             "father": self.father,
             "isCover": self.is_cover,
