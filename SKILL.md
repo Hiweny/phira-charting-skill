@@ -23,7 +23,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 > 自己先看，再交给主人。
 >
 > **如果本机装了 RPE Next**：优先用 [`mods/rpen-bridge`](mods/rpen-bridge/README.md)（[说明](docs/07-rpen-bridge/00-overview.md)、
-> [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek`、`shot`、
+> [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek` 到点上 `shot` 截图、
 > 自己看图再改，比导出 JSON 让主人试快一个数量级。开局先 `status` 确认有音频、BPM 图正确、
 > 记下 `revision`；每次改完至少截 3 张（段首、最密处、段尾）。
 > 需要原生生成器（曲线轨迹 / 文字拼合 / 噪域 / 振动）就用 `cmd` 转发，见
@@ -82,7 +82,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 3. **你自己的审美判断**（只要你能说出理由）
 
 所以：允许超标、允许反套路、允许"手册没写过"的做法。
-**唯一不可协商的是格式硬规则（R1–R14）**——那是能不能导入的问题。
+**唯一不可协商的是格式硬规则（R1–R16）**——那是能不能导入、能不能被真机正确渲染的问题。
 
 ---
 
@@ -92,7 +92,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 |---|---|
 | R1 | **写任何 JSON 前，先读 [`docs/01-format/03-chart-json.md`](docs/01-format/03-chart-json.md) 的类型表**。不确定就去翻 [`examples/minimal/chart.json`](examples/minimal/chart.json) 对照。 |
 | R2 | **beat 三元组三个元素全部是整数**。`[14, 0, 0.5]` ❌ → `[14, 1, 2]` ✅。用 `tools/chart_builder.py` 的 `bt()` 自动转换。 |
-| R3 | **每个 note 必须有 `endTime` 和 `positionX`**，即使 Tap 也要写 `endTime: [0,0,1]` 占位。 |
+| R3 | **每个 note 必须有 `endTime` 和 `positionX`**；Tap/Flick 未显式传结束拍时 `endTime = startTime`，禁止写 `[0,0,1]` 零拍占位（会出现 combo 增长但贴图不渲染）。 |
 | R4 | **判定线所有 `*Control` 字段必须是数组 `[]`**，不能是对象 `{}`。 |
 | R5 | **`isCover` 是整数 `0/1`**，不是 `false/true`。 |
 | R6 | **note 里不要放 `tint` / `judgeArea`**（RPE 170 不接受多余字段）。 |
@@ -104,6 +104,8 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 | R12 | **承载真音符的线必须显式写 `speedEvents`（8~12）**。空数组会让音符不下落、整首歌一个 note 都看不见；`validate_chart.py` 已把它列为 error。 |
 | R13 | **交付前必须跑 `tools/sync_check.py`**：同步率 <40ms ≥70%、空白小节 ≥8%、双押正拍率 ≥55%。不过就是「打空气」，改线和特效都没用。 |
 | R14 | **交付前再跑 `tools/playability_check.py`（0 error）与 `tools/difficulty_predict.py`（预测与标称偏差 ≤0.8）**。 |
+| R15 | **代码批量产谱优先走 `--planner onset`**：先用完整 onset 做 8 拍乐句计划，再跑 `hand_trace.py` 看全局双手；缺完整 onset 时重跑分析，禁止用 sample 补全曲。fixed 旧路线保留作对照。 |
+| R16 | **真机渲染不能只看目标 MP4 是否存在**：编辑器先写隐藏 `.part`，提交后才变 MP4；`.part` 增长代表仍在渲染，轮询脚本不得提前误报失败。 |
 
 完整踩坑表：[`docs/02-pitfalls/PITFALLS.md`](docs/02-pitfalls/PITFALLS.md)。
 
@@ -317,6 +319,9 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 | `tools/teardown.py` | **反向解剖**：每张谱的线角色、每 8 拍事件密度、单线旋转总量 |
 | `tools/pattern_mine.py` | 键型母题/同键连打/跳位/双手负载分析 |
 | `tools/patterns.py` | 6 种键型母题与可玩性修正 |
+| `tools/phrase_engine.py` | **8 拍乐句计划**：完整 onset 量化、来源审计、重音/类型与主载线 |
+| `tools/hand_trace.py` | **全局双手推演**：跨线步距、Hold 占手、左右负载、危险衔接 |
+| `tools/render_window.py` | 按真实 note + 线运动事件选择编辑器代表渲染窗口 |
 | `tools/geometry.py` | 几何积木：星芒/扫线/公转/利萨如/玫瑰线/边框 |
 | `tools/rpen_bridge/rpen.mjs` | **B 线入口**：CDP 驱动 RPE Next —— `status/get/patch/script/cmd/seek/shot/setfile` |
 | `tools/rpen_bridge/patch-upstream.ps1` | 编辑器升级覆盖 `main.cjs` 后，一条命令重打调试端口补丁 |
@@ -369,4 +374,3 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 
 **真机验证**（Phira 下载 / Xvfb / 谱面目录 / 黑屏坑）：
 [`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)
-
