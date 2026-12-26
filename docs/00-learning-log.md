@@ -586,3 +586,15 @@
 - 新增 `tools/build_from_song.py`：给"分析结果 + 音频"就产一张多线几何谱（星芒/公转/玫瑰线三种预设）。
   用它做了《モニタリング》自制版 IN 14：20 线 / 1186 音符 / 预测 13.88，编辑器渲染通过。
 - 自制谱进度：Love Faces(IN13)、Blinding Lights(IN12)、Circle Demo(音符画圆)、モニタリング(IN14) —— 4/10。
+
+## 2026-12-27 凌晨（三）：note "不可见"的根因终于定位
+
+症状：编辑器 autoplay 的 combo 一直增长，但画面里看不到 note。排除过 speed、alpha、isCover、控制曲线、zOrder。
+用"同一条社区线 + 我的 notes"与"同一条社区线 + 24 个手写 notes"做 A/B，确认问题在 note 数据本身。
+
+**根因：`chart_builder.note()` 把 Tap/Flick 的 `endTime` 写成 `[0,0,1]` 占位。**
+RPE 编辑器对这种 note 仍然参与自动判定（所以 combo 增长），但渲染路径会跳过贴图。
+修复：所有 note 未显式传 `end` 时，`endTime = startTime`；Hold/Drag 仍使用真实结束拍。
+`validate_chart.py` 新增两条硬错误：任何 note 的 endTime 早于 startTime；Tap/Flick 用零拍占位。
+
+教训：**"combo 在涨"不能证明"画面正确"，渲染验收和逻辑统计必须分开。**

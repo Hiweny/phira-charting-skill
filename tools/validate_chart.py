@@ -552,6 +552,13 @@ def _check_note(li: int, ni: int, n: Any, stats: Dict[str, Any]) -> None:
     if "size" in n and is_number(n["size"]) and float(n["size"]) <= 0:
         ERRORS.append(f"{where}.size 必须 > 0")
 
+    if is_triplet(n.get("startTime")) and is_triplet(n.get("endTime")):
+        start_beat = parse_bt(n["startTime"])
+        end_beat = parse_bt(n["endTime"])
+        if end_beat < start_beat:
+            ERRORS.append(f"{where} endTime 早于 startTime：编辑器可能计数但不渲染 note")
+        if t in (1, 3) and end_beat == 0 and start_beat > 0:
+            ERRORS.append(f"{where} Tap/Flick 的 endTime 不能是 [0,0,1] 占位，必须等于 startTime")
     if is_int(t):
         stats["types"][t] += 1
     if t in (2, 4) and is_triplet(n.get("startTime")) and is_triplet(n.get("endTime")):

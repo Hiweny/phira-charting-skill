@@ -49,10 +49,13 @@ def build(args):
     chart.meta["illustration"] = "illustration.jpg"
 
     main = chart.add_line("Main", group=0)
-    main.speed([event(0, total, 1.0, 1.0)])
-    main.movey([event(0, 0.01, -180, -180)])
-    main.rotate([event(0, 0.01, 0, 0)])
-    main.alpha([event(0, 0.01, 255, 255)])
+    # speed 用社区默认值 10（屏高/拍），实测在编辑器里能正常下坠。
+    main.speed([event(0, 1.0, 10.0, 10.0)])
+    main.movey([event(0, 1.0, 0, 0)])
+    main.rotate([event(0, 1.0, 0, 0)])
+    main.alpha([event(0, 1.0, 255, 255)])
+    for note in main.notes:
+        pass
 
     rays = [chart.add_line(f"Ray{i:02d}", group=chart.add_group("Rays")) for i in range(12)]
     frame = [chart.add_line(f"Frame{i}", group=chart.add_group("Frame")) for i in range(4)]
@@ -102,6 +105,13 @@ def build(args):
         geo.lissajous(curve, total * 0.55, total * 0.55 + 8, ax=320, ay=220, fx=3, fy=2, samples=64)
 
     smooth_jumps(chart)
+    # RPE 默认可见时间是 0.0；0 会按"0 秒可见"渲染成一片方块/白点，统一补 999999
+    for line in chart.lines:
+        for note in line.notes:
+            note["visibleTime"] = 999999
+            note["size"] = 0.5 if line is not main else 1
+            note["alpha"] = 255
+            note["speed"] = 1
     return chart
 
 

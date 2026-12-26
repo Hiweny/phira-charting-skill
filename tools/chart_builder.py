@@ -160,7 +160,8 @@ def note(
     """构造一个 Phira note。
 
     note_type: 1=Tap 2=Hold 3=Flick 4=Drag
-    非 Hold/Drag 的 end 会自动写成 [0,0,1] 占位。
+    未传 end 时，endTime 与 startTime 相同。Tap/Flick 也必须有真实 endTime；
+    写成 [0,0,1] 会导致编辑器自动播放计数但音符贴图不渲染。
     """
     if note_type not in _TYPE_NAMES:
         raise ValueError(f"note type 必须是 1~4，得到 {note_type}")
@@ -168,7 +169,7 @@ def note(
     n = {
         "type": int(note_type),
         "startTime": bt(start),
-        "endTime": bt(end) if (end is not None and note_type in (2, 4)) else [0, 0, 1],
+        "endTime": bt(end) if end is not None else bt(start),
         "positionX": _as_int(x),
         "speed": float(speed),
         "above": int(above),
