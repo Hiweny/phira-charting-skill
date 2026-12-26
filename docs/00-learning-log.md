@@ -577,3 +577,12 @@
 - 关键实现坑：**零时长事件会被丢弃**，"瞬间到位"必须写成 0 → 0.01 拍两段。
 - 另外确认：Linux 上补丁打完后**模组本身是好的**——`window.rpenBridge` 19 个 op、`cmd` 54 条官方命令全部可用，
   之前"模组一装就卡死"完全是 `rpe://` 协议 404 导致的假象。
+
+## 2026-12-27 凌晨（二）：复现迭代 + 第三、四张自制谱
+
+- `repro.py` 现在连 `extra.json` 一起复现；`chart_builder` 补了 `extra_layers / extended / extra_events`。
+- 十张复现结果：6 张像素级相同（PSNR 99）、1 张视觉一致（49 dB）、3 张因**自定义 shader** 与
+  **歌词绑定文字线** 未通过（22–27 dB），失败点已写进 `docs/04-reference/25-repro-playbook.md`。
+- 新增 `tools/build_from_song.py`：给"分析结果 + 音频"就产一张多线几何谱（星芒/公转/玫瑰线三种预设）。
+  用它做了《モニタリング》自制版 IN 14：20 线 / 1186 音符 / 预测 13.88，编辑器渲染通过。
+- 自制谱进度：Love Faces(IN13)、Blinding Lights(IN12)、Circle Demo(音符画圆)、モニタリング(IN14) —— 4/10。

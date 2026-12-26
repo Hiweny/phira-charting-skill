@@ -117,6 +117,13 @@ def main():
     text = open(info, encoding="utf-8").read().replace("format: null", "format: rpe").replace("aspectRatio: 1.0", "aspectRatio: 1.7777778")
     open(info, "w", encoding="utf-8").write(text)
 
+    # extra.json（BPM 变更 + shader 特效）原样带上：这是声明式数据，重建没有意义
+    base_dir = args.chart if os.path.isdir(args.chart) else os.path.dirname(args.chart)
+    extra_src = os.path.join(base_dir, "extra.json")
+    if os.path.isfile(extra_src):
+        import shutil
+        shutil.copyfile(extra_src, os.path.join(args.out, "extra.json"))
+
     report = compare(source, json.load(open(os.path.join(args.out, "chart.json"), encoding="utf-8")))
     print(json.dumps(report, ensure_ascii=False, indent=1)[:2000])
 

@@ -44,7 +44,11 @@ bash tools/verify-repro.sh 88254
   复现只重建了 chart.json，没重建 extra.json 的 effect 表和 shader 引用，画面自然差一截。
 - 88074 还在 chart 里塞了"歌词绑定"文字线（`Line 0 · 歌词绑定-1`），文字逐字出现依赖
   `textEvents` 的 `linkgroup` 与 `extended` 层顺序，复现时层级被折叠，正文消失。
-- 下一步：把 `extra.json`（effects + bpm 表）也纳入 `repro.py`，并给 shader 资源做路径重映射。
+- 已做：`repro.py` 现在会把 `extra.json`（BPM 变更 + effect 表）一起带上；83969 的 PSNR 从 22 提到 27，
+  但编辑器仍提示 "This chart contains 2 custom shaders"——`bokeh_pr.glsl` / `scanline_pr.glsl`
+  是随谱分发的自定义 shader，需要在 `META` 或 effect 里建立引用才会被渲染，这一步还没打通。
+- 88074 的失败已定位到"歌词绑定"文字线：它的 `textEvents` 用 `linkgroup` 把逐字出现串起来，
+  复现时层级被折叠后正文消失，只剩一行索引数字。
 
 判据：PSNR ≥ 45 dB 视为"看不出差别"；99 dB 是逐像素相同。
 
