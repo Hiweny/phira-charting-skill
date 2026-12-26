@@ -20,7 +20,9 @@ def _pose(kind, count):
     if kind == 'frame':
         return [(0, 150, 0), (220, 0, 90), (0, -150, 0), (-220, 0, 90)]
     if kind == 'fan':
-        return [(0, -80, deg) for deg in (-50, -25, 0, 25, 50)]
+        # 以舞台中线为扇心，左右扇骨都有正/负屏幕 x；旧 -50..50 全在右半场，
+        # 会把整句压给右手。超过 90° 的扇骨让 note 自然落到左半场。
+        return [(0, -40, deg) for deg in (-140, -110, -90, -70, -40)]
     return [(0, 0, 0)]
 
 
@@ -39,6 +41,7 @@ def create_cast(chart, phrase):
     for i, (x, y, deg) in enumerate(_pose(kind, count)):
         line = chart.add_line(f'Cast-P{idx:02d}-{i}', group=group)
         line.cast_cx = x
+        line.cast_cy = y
         line.cast_deg = deg
         line.speed([event(0, 1.0, 10.0, 10.0)])
         # 从收拢姿态展开，句尾略收；一个线组共享同一时间窗和变换。
@@ -67,18 +70,20 @@ def place_note(lines, kind, j, fallback_x):
         return None, fallback_x, 1, fallback_x
     n = len(lines)
     if kind == 'ring':
-        # 相邻走位 + 端点折返：圆仍完整，但不把 1/4 拍写成对角瞬移。
-        order = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1] if n == 6 else list(range(n))
+        # 双手沿各自半圆上行/下行，相邻 note 左右交替；每之手走邻边而非对角。
+        order = [0, 2, 1, 3, 5, 4] if n == 6 else list(range(n))
         line = lines[order[j % len(order)]]
         return result(line, 0)
     if kind == 'diamond':
-        order = [0, 1, 2, 3, 2, 1]
+        order = [0, 1, 3, 2]
         return result(lines[order[j % len(order)]], 0)
     if kind == 'fan':
-        order = [0, 1, 2, 3, 4, 3, 2, 1] if n == 5 else list(range(n))
+        order = [0, 4, 1, 3, 2] if n == 5 else list(range(n))
         line = lines[order[j % len(order)]]
-        radius = (184, 276, 368)[(j // len(order)) % 3]
+        radius = (160, 220, 280)[(j // len(order)) % 3]
         return result(line, radius)
-    # frame：沿相邻边走，禁止左、右边在 1/4 拍内直接对穿。
-    order = [0, 1, 0, 3, 0, 1, 2, 1, 2, 3, 2, 3]
-    return result(lines[order[j % len(order)]], max(-220, min(220, fallback_x * 0.65)))
+    # frame：右→左→上→下；水平边的局部 x 也交替，保证左右手真正分工。
+    order = [1, 3, 0, 2, 1, 3, 2, 0]
+    line = lines[order[j % len(order)]]
+    local = (184 if j % 4 == 2 else -184) if line in (lines[0], lines[2]) else max(-150, min(150, fallback_x * 0.4))
+    return result(line, local)

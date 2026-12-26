@@ -15,12 +15,16 @@ def choose(target, length=6.0):
     timing = Timing(chart.get('BPMList'))
     offset = float(info.get('offset') or chart.get('META', {}).get('offset') or 0) / 1000.0
     notes = []
+    cast_notes = []
     activity = []
     for line in chart.get('judgeLineList') or []:
         for n in line.get('notes') or []:
             if n.get('isFake') and n.get('isFake') != 0:
                 continue
-            notes.append(timing.sec(beat_of(n['startTime'])) + offset)
+            note_time = timing.sec(beat_of(n['startTime'])) + offset
+            notes.append(note_time)
+            if (line.get('Name') or '').startswith('Cast-'):
+                cast_notes.append(note_time)
         layers = [x for x in (line.get('eventLayers') or []) if isinstance(x, dict)]
         if isinstance(line.get('extended'), dict):
             layers.append(line['extended'])
@@ -37,10 +41,11 @@ def choose(target, length=6.0):
     while t <= start_max + 1e-6:
         nn = sum(t <= x < t + length for x in notes)
         ee = sum(t <= x < t + length for x in activity)
-        # note 必须够看；事件用于打破同 note 密度时的平局，避免只选“最乱”。
-        score = nn + min(ee, 300) * 0.12
+        cast_nn = sum(t <= x < t + length for x in cast_notes)
+        # 自制谱优先展示真实载音符几何线组；背景事件只少量加分，不能再让星芒抢走验收窗口。
+        score = nn + cast_nn * 1.5 + min(ee, 300) * 0.03
         row = {'start': round(t, 3), 'end': round(t + length, 3), 'notes': nn,
-               'motion_events': ee, 'score': round(score, 2)}
+               'cast_notes': cast_nn, 'motion_events': ee, 'score': round(score, 2)}
         if nn >= 4 and (best is None or row['score'] > best['score']):
             best = row
         t += 0.5
