@@ -70,9 +70,8 @@ def scene_stats(chart_json, samples=200):
             for k, v in layer.items():
                 if k.endswith("Events") and isinstance(v, list) and v:
                     last = max(last, bt(v[-1]["endTime"]))
-        for k, v in (line.get("extended") or {}).items():
-            if isinstance(v, list) and v:
-                last = max(last, bt(v[-1]["endTime"]))
+        # extended 里的 scale 事件铺到 default_end（可能是 99999），
+        # 拿它当曲长会把采样点全甩到曲外，于是"整曲只有 1 条线"的假结论就是这么来的。
     total = last
     lit_all, mirror_all = [], []
     for i in range(samples):
