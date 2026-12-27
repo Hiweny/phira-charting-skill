@@ -265,9 +265,10 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
     # 三条载线：主线居中，上下各一条卫星线。全程复用，只写运动事件。
     spine = []
-    # 三条线彼此靠近（±95），音符才会聚在判定区附近——
-    # 之前铺在 ±180 时，同一个 x 的音符被三条线摊开，画面显得又稀又散。
-    for i, (dy, alpha) in enumerate(((0, 255), (-95, 205), (95, 205))):
+    # 三条线必须**真正分开**：实测 VEZZELiX 的五条线在 y=-300 / 0 / +600 这种量级上，
+    # 而我之前写 ±95 又叠了同步漂移，148s 时三条线挤在 y=130/134/135，
+    # 画面上就是"一根粗线"——这就是被骂"三条线在一块"的原因。
+    for i, (dy, alpha) in enumerate(((-300, 235), (0, 255), (300, 235))):
         line = chart.add_line(f"Spine{i}", group=0)
         line.speed([event(0, 0.01, 8.2 + 0.3 * i, 8.2 + 0.3 * i)])
         line.movey([event(0, 0.01, dy, dy)])
@@ -283,6 +284,9 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     # 之前每条线各走各的正弦，三条线散成扇形，音符也被摊开——
     # 社区五线谱（VEZZELiX）的三条线基本是平行的，只是整块一起转。
     for idx, line in enumerate(spine):
+        # 注意：这里必须重新取基准 y。之前用的是上一个循环泄漏出来的 dy（恒为 300），
+        # 结果三条线全被写到底部 y≈300，间距只有几十像素——正是"三条线在一块"的元凶。
+        base_y = (-300, 0, 300)[idx]
         skew = (-1.5, 1.5, 0.0)[idx]
         rots = [event(b / 2.0, (b + 1) / 2.0,
                       11.0 * math.sin(0.6 + (b - 1) * math.pi / 10) + skew,
@@ -290,10 +294,12 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
                 for b in range(1, steps)]
         line.rotate(rots)
         # 纵向漂移：每条线在自己的基准 y 上下走 0~70，与旋转错开相位
-        # 纵向也一起走：整块上下浮动 ±40，避免"三条平行线死死不动"
+        # 纵向各自漂移，但相位要拉开（idx*2.1 弧度）：相位差太小时三条线会同时上下、
+        # 在某些时刻重叠成一条。幅度压到 ±55，保证任何时刻两线间距 ≥ 180。
+        ph = idx * 2.1
         dys = [event(b / 2.0, (b + 1) / 2.0,
-                     dy + 40 * math.sin(0.3 * idx + (b - 1) * math.pi / 16),
-                     dy + 40 * math.sin(0.3 * idx + b * math.pi / 16))
+                     base_y + 55 * math.sin(ph + (b - 1) * math.pi / 16),
+                     base_y + 55 * math.sin(ph + b * math.pi / 16))
                for b in range(1, steps)]
         line.movey(dys)
 
@@ -331,7 +337,7 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
                 kind = ("gate", "chevron", "cross", "arrow")[(idx // accent_every) % 4]
                 accent.morph_to(mirror_poses(kind, span=520 - 40 * (idx % 3), center=(0, 20)),
                                 start, start + 2.0, easing=6)
-            accent.pulse(start, end, peak=225 if strong else 120)
+            accent.pulse(start, end, peak=225 if strong else 80)
             shape = accent
         else:
             shape = None
