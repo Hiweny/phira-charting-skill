@@ -1,0 +1,129 @@
+[
+  {
+    "id": 82417,
+    "name": "碧空の約束",
+    "charter": "美味缪可葱",
+    "level": "IN Lv.15",
+    "difficulty": 15.0,
+    "rating": 0.957,
+    "ratingCount": 332,
+    "files": [
+      "3364560212881272.jpg",
+      "3364560212881272.json",
+      "3364560212881272.wav",
+      "info.txt",
+      "info.yml",
+      "meta.json"
+    ],
+    "size_mb": 22.46
+  },
+  {
+    "id": 80383,
+    "name": "VEZZELiX",
+    "charter": "Fz5RiX",
+    "level": "IN Lv.15",
+    "difficulty": 15.0,
+    "rating": 0.957,
+    "ratingCount": 348,
+    "files": [
+      "9588955453792754.json",
+      "9588955453792754.mp3",
+      "9588955453792754.png",
+      "info.txt",
+      "info.yml",
+      "meta.json"
+    ],
+    "size_mb": 6.84
+  },
+  {
+    "id": 81912,
+    "name": "时间尽头",
+    "charter": "时间尽头",
+    "level": "IN Lv.13",
+    "difficulty": 13.0,
+    "rating": 0.953,
+    "ratingCount": 745,
+    "files": [
+      "#4.png",
+      "1790844282570.png",
+      "1791685385576.png",
+      "1792290023935.jpg",
+      "1792291563422.png",
+      "20.jpg",
+      "200.png",
+      "2816544459910286.json",
+      "2816544459910286.mp3",
+      "2816544459910286.png",
+      "2_circlegradient.png",
+      "90.png",
+      "bjxk01.png",
+      "blur1_0261418167757881.png",
+      "blur1_4564630522392130.png",
+      "clock02.png",
+      "extra.json",
+      "ft.jpg",
+      "info.txt",
+      "info.yml",
+      "meta.json",
+      "sanjiao.png",
+      "starcircle6.png",
+      "yuan.png"
+    ],
+    "size_mb": 26.79
+  },
+  {
+    "id": 85096,
+    "name": "Deep Blue",
+    "charter": "Haru_12 feat. CorYdalis",
+    "level": "IN Lv.17",
+    "difficulty": 17.0,
+    "rating": 0.953,
+    "ratingCount": 233,
+    "files": [
+      "5533641971504597.json",
+      "5533641971504597.mp3",
+      "5533641971504597.png",
+      "info.txt",
+      "info.yml",
+      "meta.json"
+    ],
+    "size_mb": 17.36
+  },
+  {
+    "id": 80564,
+    "name": "Never Say Goodbye",
+    "charter": "Best Wishes to Phigros, 2019~2026",
+    "level": "IN  Lv.16",
+    "difficulty": 16.6,
+    "rating": 0.953,
+    "ratingCount": 1723,
+    "files": [
+      "5030999282278670.json",
+      "5030999282278670.mp3",
+      "5030999282278670.png",
+      "gunmu.ogg",
+      "info.txt",
+      "info.yml",
+      "meta.json"
+    ],
+    "size_mb": 30.09
+  },
+  {
+    "id": 84647,
+    "name": "Wind Again",
+    "charter": "Ex1stenS",
+    "level": "AT  Lv.15",
+    "difficulty": 15.5,
+    "rating": 0.951,
+    "ratingCount": 745,
+    "files": [
+      "6944383619496224.json",
+      "6944383619496224.mp3",
+      "6944383619496224.png",
+      "info.txt",
+      "info.yml",
+      "meta.json"
+    ],
+    "size_mb": 11.29
+  }
+]

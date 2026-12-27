@@ -265,7 +265,9 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
     # 三条载线：主线居中，上下各一条卫星线。全程复用，只写运动事件。
     spine = []
-    for i, (dy, alpha) in enumerate(((0, 255), (-180, 190), (180, 190))):
+    # 三条线彼此靠近（±95），音符才会聚在判定区附近——
+    # 之前铺在 ±180 时，同一个 x 的音符被三条线摊开，画面显得又稀又散。
+    for i, (dy, alpha) in enumerate(((0, 255), (-95, 205), (95, 205))):
         line = chart.add_line(f"Spine{i}", group=0)
         line.speed([event(0, 0.01, 8.2 + 0.3 * i, 8.2 + 0.3 * i)])
         line.movey([event(0, 0.01, dy, dy)])
@@ -277,18 +279,21 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     # 持续慢转：每 8 拍一个正弦弧（±3.2°/±2.2°），三条线错相位。
     # 这比"每句换一个图形"更接近社区谱的呼吸感，事件量也小。
     steps = int(total * 2)
+    # 三条线**共享同一个角度**（只差 ±1.5°），整体像一块转动的判定面。
+    # 之前每条线各走各的正弦，三条线散成扇形，音符也被摊开——
+    # 社区五线谱（VEZZELiX）的三条线基本是平行的，只是整块一起转。
     for idx, line in enumerate(spine):
-        amp = (10.5, 7.5, 8.5)[idx]
-        phase = idx * 2.1
+        skew = (-1.5, 1.5, 0.0)[idx]
         rots = [event(b / 2.0, (b + 1) / 2.0,
-                      amp * math.sin(phase + (b - 1) * math.pi / 8),
-                      amp * math.sin(phase + b * math.pi / 8))
+                      11.0 * math.sin(0.6 + (b - 1) * math.pi / 10) + skew,
+                      11.0 * math.sin(0.6 + b * math.pi / 10) + skew)
                 for b in range(1, steps)]
         line.rotate(rots)
         # 纵向漂移：每条线在自己的基准 y 上下走 0~70，与旋转错开相位
+        # 纵向也一起走：整块上下浮动 ±40，避免"三条平行线死死不动"
         dys = [event(b / 2.0, (b + 1) / 2.0,
-                     dy + 55 * math.sin(phase * 0.7 + (b - 1) * math.pi / 16),
-                     dy + 55 * math.sin(phase * 0.7 + b * math.pi / 16))
+                     dy + 40 * math.sin(0.3 * idx + (b - 1) * math.pi / 16),
+                     dy + 40 * math.sin(0.3 * idx + b * math.pi / 16))
                for b in range(1, steps)]
         line.movey(dys)
 
@@ -319,7 +324,10 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
         if not notes:
             continue
         mirror = idx % 2 == 1
-        carrier = spine[0] if energy != "low" else spine[0]
+        anchors = (-330, -110, 110, 330, -220, 220)
+        anchor = anchors[idx % len(anchors)]
+        offsets = (0, 90, -90, 180, -180, 45)
+        carrier = spine[0]
         if energy == "mid" and idx % 3 == 1:
             carrier = spine[1]
         elif energy == "high" and idx % 3 == 2:
@@ -327,19 +335,28 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
         for j, item in enumerate(notes):
             b = item.get("raw_beat", item["beat"])
-            x = SPINE_LANES[(j * 3 + idx) % len(SPINE_LANES)] * (-1 if mirror else 1)
-            x += 18 if j % 2 else -18        # 不要每次都落在整格上，避免"网格感"
+            # 簇内落点：锚点 + 小偏移，保证"成团"而不是铺满全屏
+            off = offsets[(j * 5 + idx) % len(offsets)]
+            x = anchor + off * (-1 if mirror else 1)
+            x = max(-470.0, min(470.0, x))
+            if j % 2:
+                x += 12                       # 轻微错位，避免整齐网格感
             accent = bool(item.get("accent"))
             gap = (notes[j + 1].get("raw_beat", notes[j + 1]["beat"]) - b) if j + 1 < len(notes) else 8
 
+            # 重音和弦吸到正拍（raw onset 不会正好落在整数拍上）
+            place = b
+            snap = float(round(item["beat"]))
+            if accent and abs(item["beat"] - snap) <= 0.09:
+                place = snap
             if accent and energy == "high":
-                carrier.flick(b, x)
+                carrier.flick(place, x)
             elif gap >= 2.0 and energy != "high":
-                carrier.hold(b, b + min(1.25, gap - 0.5), x)
+                carrier.hold(place, place + min(1.25, gap - 0.5), x)
             elif gap <= 0.5 and j % 4:
-                carrier.drag(b, None, x)
+                carrier.drag(place, None, x)
             else:
-                carrier.tap(b, x)
+                carrier.tap(place, x)
                 # 每 3 个音符补一个跨线同拍音：这是社区谱"行"的读法，
                 # 也是让画面有横向宽度的关键（Wind Again 主力线横跨 ±487）。
                 if j % 3 == 1:
@@ -349,12 +366,12 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
             # 重音成"行"：同拍再补 1~2 个音符横向铺开（社区谱的行读法）
             if accent and (energy == "high" or (energy == "mid" and j % 2 == 0)):
-                if (b - last_twin) * 60.0 / bpm >= 0.33:
-                    for off in ((-260,), (260,), (-420, 420))[(idx + j) % 3]:
-                        xx = off if abs(x) > 200 else -off
-                        carrier.tap(b, xx)
+                if (place - last_twin) * 60.0 / bpm >= 0.33:
+                    # 同拍在另外两条载线上补音：纵向一列三颗，读起来是"和弦"
+                    for k, side in enumerate((spine[1], spine[2])):
+                        side.tap(place, x + (-95 if k == 0 else 95))
                         twins += 1
-                    last_twin = b
+                    last_twin = place
 
     for line in chart.lines:
         for note in line.notes:
