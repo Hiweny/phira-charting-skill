@@ -228,6 +228,38 @@ def build(analysis, bpm, name, level, charter="雨檐", profile=None, planner_ph
                     last_twin_beat = place
             last_note_beat = b
 
+    # 装饰线只做尖脉冲：每 accent_every 句闪 0.55 秒，其余时间 alpha 恒 0。
+    # 社区谱任意一帧通常只看到 2~3 条线；装饰常驻会让画面永远"线很多"。
+    if accent_spikes:
+        # 关键：RPE 的事件是**连续插值**的——两个事件之间有间隙时，引擎会从上一个
+        # 事件的 end 线性补到下一个事件的 start。所以"只在句头闪"必须把 0 也写成
+        # 事件铺满整段，否则装饰线会在两次闪现之间缓慢爬升，永远半亮。
+        for line in accent.lines:
+            ev, prev = [], 0.0
+            for sp in accent_spikes:
+                a, b, c = max(0.0, sp - 0.10), sp + 0.16, sp + 0.55
+                ev.append(event(prev, a, 0, 0))
+                ev.append(event(a, b, 0, 50))
+                ev.append(event(b, c, 50, 0))
+                prev = c
+            ev.append(event(prev, total * 60.0 / bpm, 0, 0))
+            line.alpha(ev)
+
+    # 载线高亮：接音符的那条亮到 255，另外两条压到 70 当"辅助导轨"。
+    # 社区谱里没在接音符的线都是暗的，玩家靠亮度就能判断该打哪条。
+    if active_spans:
+        for i, line in enumerate(spine):
+            base = [255, 40, 40][i]
+            ev, prev = [], base
+            for k, (st, en, ci) in enumerate(active_spans):
+                want = 255 if ci == i else 40
+                nxt = active_spans[k + 1][0] - 0.30 if k + 1 < len(active_spans) else en
+                seg_in = max(prev_t := (st - 0.30 if k else 0.0), 0.0)
+                ev.append(event(seg_in, st, prev, want))
+                ev.append(event(st, max(st + 0.05, nxt), want, want))
+                prev = want
+            line.alpha(ev)
+
     for line in chart.lines:
         for note in line.notes:
             note["visibleTime"] = 999999
@@ -270,7 +302,7 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     # 画面上就是"一根粗线"——这就是被骂"三条线在一块"的原因。
     for i, (dy, alpha) in enumerate(((-300, 235), (0, 255), (300, 235))):
         line = chart.add_line(f"Spine{i}", group=0)
-        line.speed([event(0, 0.01, 8.2 + 0.3 * i, 8.2 + 0.3 * i)])
+        line.speed([event(0, 0.01, 8.2, 8.2)])
         line.movey([event(0, 0.01, dy, dy)])
         line.movex([event(0, 0.01, 0, 0)])
         line.rotate([event(0, 0.01, 0, 0)])
@@ -287,7 +319,9 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
         # 注意：这里必须重新取基准 y。之前用的是上一个循环泄漏出来的 dy（恒为 300），
         # 结果三条线全被写到底部 y≈300，间距只有几十像素——正是"三条线在一块"的元凶。
         base_y = (-300, 0, 300)[idx]
-        skew = (-1.5, 1.5, 0.0)[idx]
+        # 三条线基准角必须拉开：0 / +8.5° / -8.5°。
+        # 之前只差 ±1.5°，画面上等于三条同方向的平行线，音符落在哪条根本分不清。
+        skew = (0.0, 5.0, -5.0)[idx]
         rots = [event(b / 2.0, (b + 1) / 2.0,
                       11.0 * math.sin(0.6 + (b - 1) * math.pi / 10) + skew,
                       11.0 * math.sin(0.6 + b * math.pi / 10) + skew)
@@ -304,7 +338,7 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
         line.movey(dys)
 
     stage = Stage(chart)
-    show = Show(chart, stage, {"flash_peak": 225})
+    show = Show(chart, stage, {"flash_peak": 70})
     show.total = total
     phrases = plan_phrases(analysis, bpm)
     low = [p for p in phrases if p["energy"] == "low"]
@@ -316,6 +350,8 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
     twins = 0
     last_twin = -99.0
+    active_spans = []
+    accent_spikes = []
     accent = None
     for phrase in phrases:
         idx, energy = phrase["index"], phrase["energy"]
@@ -329,15 +365,18 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
             accent = stage.mirror("Accent", kind="cross", span=520, gap=110, center=(0, 20),
                                   parent=True)
             accent.appear(0.0, dur=0.2, peak=0)   # 先全灭，靠 pulse 点起来
-        if energy != "low":
+        if energy != "low" and idx % accent_every == 0:
+            accent_spikes.append(start)
             # 每句都让重音组亮一下（弱脉冲 120），每 accent_every 句换姿态 + 强脉冲。
             # 之前只有每 4 句才亮一次，8 秒窗口里可能一次都没有，画面只剩 3 条平行线。
             strong = idx % accent_every == 0
             if strong:
-                kind = ("gate", "chevron", "cross", "arrow")[(idx // accent_every) % 4]
-                accent.morph_to(mirror_poses(kind, span=520 - 40 * (idx % 3), center=(0, 20)),
+                # 装饰只用"门框/箭头"这类短结构（span 380），不要再用 cross：
+                # 交叉长线的角度和载线差得太多，玩家会当成第 4、第 5 条判定线。
+                kind = ("gate", "chevron", "arrow")[(idx // accent_every) % 3]
+                accent.morph_to(mirror_poses(kind, span=380 - 30 * (idx % 3), center=(0, 20)),
                                 start, start + 2.0, easing=6)
-            accent.pulse(start, end, peak=225 if strong else 80)
+
             shape = accent
         else:
             shape = None
@@ -348,11 +387,10 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
         anchors = (-330, -110, 110, 330, -220, 220)
         anchor = anchors[idx % len(anchors)]
         offsets = (0, 90, -90, 180, -180, 45)
-        carrier = spine[0]
-        if energy == "mid" and idx % 3 == 1:
-            carrier = spine[1]
-        elif energy == "high" and idx % 3 == 2:
-            carrier = spine[2]
+        # 每句只用**一条**载线接音符；另外两条只做几何（alpha 低）。
+        # 社区谱的换线是"这一段用这条、下一段换那条"，不是同一刻并行。
+        carrier = spine[idx % 3]
+        active_spans.append((start, end, idx % 3))
 
         for j, item in enumerate(notes):
             b = item.get("raw_beat", item["beat"])
@@ -378,23 +416,51 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
                 carrier.drag(place, None, x)
             else:
                 carrier.tap(place, x)
-                # 每 3 个音符补一个跨线同拍音：这是社区谱"行"的读法，
-                # 也是让画面有横向宽度的关键（Wind Again 主力线横跨 ±487）。
-                if j % 3 == 1:
-                    other = spine[(idx + j) % 3]
-                    xs = 300 if x < 0 else -300
-                    other.tap(b, xs)
 
             # 重音成"行"：同拍再补 1~2 个音符横向铺开（社区谱的行读法）
             if accent_note and (energy == "high" or (energy == "mid" and j % 2 == 0)):
                 if (place - last_twin) * 60.0 / bpm >= 0.40:
                     # 同拍在另外两条载线上补音：纵向一列三颗，读起来是"和弦"
-                    # 只补一颗：同拍三颗会让 22% 的时间点变成"一坨"，
-                    # 社区谱同拍 ≥3 颗的比例只有 3%~11%。
-                    side = spine[2] if j % 2 else spine[1]
-                    side.tap(place, x + (-95 if j % 2 else 95))
+                    # 和弦必须落在**同一条线**上、靠 x 拉开距离。
+                    # 三条载线是平行的，同一时刻在两条平行线上各放一颗，
+                    # 玩家根本分不清哪颗属于哪条线（社区谱同刻多线出音符只有 1%~8%）。
+                    chord = x - 280 if x > 0 else x + 280
+                    chord = max(-470.0, min(470.0, chord))
+                    carrier.tap(place, chord)
                     twins += 1
                     last_twin = place
+
+    # 装饰线只做尖脉冲：每 accent_every 句闪 0.55 秒，其余时间 alpha 恒 0。
+    # 社区谱任意一帧通常只看到 2~3 条线；装饰常驻会让画面永远"线很多"。
+    if accent_spikes:
+        # 关键：RPE 的事件是**连续插值**的——两个事件之间有间隙时，引擎会从上一个
+        # 事件的 end 线性补到下一个事件的 start。所以"只在句头闪"必须把 0 也写成
+        # 事件铺满整段，否则装饰线会在两次闪现之间缓慢爬升，永远半亮。
+        for line in accent.lines:
+            ev, prev = [], 0.0
+            for sp in accent_spikes:
+                a, b, c = max(0.0, sp - 0.10), sp + 0.16, sp + 0.55
+                ev.append(event(prev, a, 0, 0))
+                ev.append(event(a, b, 0, 50))
+                ev.append(event(b, c, 50, 0))
+                prev = c
+            ev.append(event(prev, total * 60.0 / bpm, 0, 0))
+            line.alpha(ev)
+
+    # 载线高亮：接音符的那条亮到 255，另外两条压到 70 当"辅助导轨"。
+    # 社区谱里没在接音符的线都是暗的，玩家靠亮度就能判断该打哪条。
+    if active_spans:
+        for i, line in enumerate(spine):
+            base = [255, 40, 40][i]
+            ev, prev = [], base
+            for k, (st, en, ci) in enumerate(active_spans):
+                want = 255 if ci == i else 40
+                nxt = active_spans[k + 1][0] - 0.30 if k + 1 < len(active_spans) else en
+                seg_in = max(prev_t := (st - 0.30 if k else 0.0), 0.0)
+                ev.append(event(seg_in, st, prev, want))
+                ev.append(event(st, max(st + 0.05, nxt), want, want))
+                prev = want
+            line.alpha(ev)
 
     for line in chart.lines:
         for note in line.notes:
