@@ -22,6 +22,7 @@
 - [38 · 逐帧看谱：插图纹理线 / 文字事件 / 长 hold 当板面](04-reference/38-visual-teardown-two-charts.md)
 - [39 · 事件级配方：文字线 / 插图线 / 柱阵 / shader / 假音符](04-reference/39-event-level-recipes.md)
 - [40 · 编辑器叠层说明 + 81912 的贴图与 shader 体系](04-reference/40-overlays-and-texture-system.md)
+- [41 · shader 参数关键帧 / camera 推拉镜 / 打击音分层 / 缓动枚举坑](04-reference/41-shader-vars-hitsound-easing.md)
 | **社区谱师的演出技法（采音依据/连贯性/父线/禁手）** | [`04-reference/33-techniques-from-charters.md`](04-reference/33-techniques-from-charters.md) | 读第 3、4、5 条，直接对应 `perform.py` 与 `stage.py` |
 | **想看社区谱到底怎么"构图"（长线/镜像/负空间）** | [`04-reference/32-composition-language.md`](04-reference/32-composition-language.md) | `stage_probe.py` 拆社区谱 → `stage.corridor/funnel` |
 | **用判定线拼出闭合图形并整组旋转/呼吸** | [`04-reference/31-line-geometry.md`](04-reference/31-line-geometry.md) | `stage.py`（先跑 `tmp-ring` 那种最小例）→ 编辑器 Render 验证 |
