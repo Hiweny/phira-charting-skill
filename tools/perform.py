@@ -228,6 +228,32 @@ def build(analysis, bpm, name, level, charter="雨檐", profile=None, planner_ph
                     last_twin_beat = place
             last_note_beat = b
 
+    # 表演段：每 8 句，让一条**不接音符**的线从画面外飞进来、转身、再飞出去。
+    # 这不是"陪衬"——它有自己的起落（alpha 0→200→0 + Y 从 ±760 扫到 ±240 + 旋转 ±26°），
+    # 社区谱里那两条只带 1 个音符的线干的就是这件事。
+    for i, line in enumerate(spine):
+        ev_alpha, ev_y, ev_rot = [], [], []
+        prev_a, prev_y, prev_r = [255, 0, 0][i], (-300, 0, 300)[i], 0.0
+        for k, (st, en, ci) in enumerate(active_spans):
+            if k % 8 != (i + 3) % 8 or ci == i:
+                continue
+            t_in, t_out = st + 0.4, st + min(3.6, max(1.2, en - st))
+            if t_out - t_in < 1.0:
+                continue
+            side = -1 if i == 0 else 1
+            ev_alpha.append(event(t_in, t_in + 0.5, 0, 200))
+            ev_alpha.append(event(t_in + 0.5, t_out - 0.5, 200, 200))
+            ev_alpha.append(event(t_out - 0.5, t_out, 200, 0))
+            ev_y.append(event(t_in, t_in + 1.6, side * 760, side * 240))
+            ev_y.append(event(t_in + 1.6, t_out - 0.6, side * 240, side * 240))
+            ev_y.append(event(t_out - 0.6, t_out, side * 240, side * 760))
+            ev_rot.append(event(t_in, t_in + 1.6, side * 26.0, 0.0))
+            ev_rot.append(event(t_in + 1.6, t_out, 0.0, -side * 18.0))
+        if ev_alpha:
+            line.alpha(ev_alpha)
+            line.movey(ev_y)
+            line.rotate(ev_rot)
+
     # 装饰线只做尖脉冲：每 accent_every 句闪 0.55 秒，其余时间 alpha 恒 0。
     # 社区谱任意一帧通常只看到 2~3 条线；装饰常驻会让画面永远"线很多"。
     if accent_spikes:
@@ -249,10 +275,10 @@ def build(analysis, bpm, name, level, charter="雨檐", profile=None, planner_ph
     # 社区谱里没在接音符的线都是暗的，玩家靠亮度就能判断该打哪条。
     if active_spans:
         for i, line in enumerate(spine):
-            base = [255, 40, 40][i]
+            base = [255, 0, 0][i]
             ev, prev = [], base
             for k, (st, en, ci) in enumerate(active_spans):
-                want = 255 if ci == i else 40
+                want = 255 if ci == i else 0
                 nxt = active_spans[k + 1][0] - 0.30 if k + 1 < len(active_spans) else en
                 seg_in = max(prev_t := (st - 0.30 if k else 0.0), 0.0)
                 ev.append(event(seg_in, st, prev, want))
@@ -451,10 +477,10 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     # 社区谱里没在接音符的线都是暗的，玩家靠亮度就能判断该打哪条。
     if active_spans:
         for i, line in enumerate(spine):
-            base = [255, 40, 40][i]
+            base = [255, 0, 0][i]
             ev, prev = [], base
             for k, (st, en, ci) in enumerate(active_spans):
-                want = 255 if ci == i else 40
+                want = 255 if ci == i else 0
                 nxt = active_spans[k + 1][0] - 0.30 if k + 1 < len(active_spans) else en
                 seg_in = max(prev_t := (st - 0.30 if k else 0.0), 0.0)
                 ev.append(event(seg_in, st, prev, want))
