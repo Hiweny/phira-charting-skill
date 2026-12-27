@@ -32,6 +32,8 @@ for i in $(seq 1 180); do
       python3 - "$duration" "$start" "$end" <<'PY' || exit 1
 import sys
 actual, start, end = map(float, sys.argv[1:])
+if start == 0 and end == 0:
+    raise SystemExit(0)
 expected = end - start
 if abs(actual - expected) > .5:
     raise SystemExit(f'渲染时长不符: {actual:.3f}s != {expected:.3f}s')

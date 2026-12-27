@@ -84,7 +84,7 @@ def plan_phrases(analysis, bpm):
             if end - start < 1:
                 break
             candidates = _onset_slots(analysis, bpm, start, end)
-            cap = {'high': 28, 'mid': 18, 'low': 9}.get(energy, 18)
+            cap = {'high': 34, 'mid': 22, 'low': 9}.get(energy, 18)
             if len(candidates) > cap:
                 chosen = sorted(candidates, key=lambda n: (-n['score'], n['beat']))[:cap]
                 candidates = sorted(chosen, key=lambda n: n['beat'])
@@ -92,16 +92,28 @@ def plan_phrases(analysis, bpm):
             # 真正需要网格补点时应在人工乐句计划里显式写出，而不是默认自动填满。
 
             notes = []
+            hold_used = False
             for i, n in enumerate(candidates):
                 n = dict(n)
                 gap = n['beat'] - candidates[i - 1]['beat'] if i else 99
                 # Drag 用于弱细分连接；Flick 只给句尾重音；Hold 只给句尾留白。
                 n['kind'] = 'tap'
-                if i == len(candidates) - 1 and energy in ('low', 'mid') and end - n['beat'] >= 1 and (energy == 'low' or phrase_index % 2 == 0):
+                if (i == len(candidates) - 1 and end - n['beat'] >= 2.0
+                        and (energy in ('low', 'mid') and (energy == 'low' or phrase_index % 2 == 0)
+                             or energy == 'high' and phrase_index % 3 == 0)):
                     n['kind'] = 'hold'
                     n['duration'] = min(2.0, end - n['beat'])
-                elif i == len(candidates) - 1 and len(candidates) >= 3 and (n['accent'] or energy == 'high') and energy != 'low':
+                    hold_used = True
+                elif (i == len(candidates) - 1 and len(candidates) >= 3
+                      and (n['accent'] or energy == 'high') and energy != 'low'):
                     n['kind'] = 'flick'
+                elif (not hold_used and energy != 'low' and i < len(candidates) - 1
+                      and (candidates[i + 1]['beat'] - n['beat']) >= 3.0
+                      and end - n['beat'] >= 3.0):
+                    # 句中有 >=3 拍的长音空隙：给一个 Hold，画面多一块空间色块
+                    n['kind'] = 'hold'
+                    n['duration'] = min(2.0, (candidates[i + 1]['beat'] - n['beat']) - 0.5)
+                    hold_used = True
                 elif i and gap <= 0.5 and not n['accent'] and i % 4 in (1, 2):
                     n['kind'] = 'drag'
                 notes.append(n)

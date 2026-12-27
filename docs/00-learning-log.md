@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-27（云端）· 十张社区真机 MP4 + 十张 onset 几何研究谱
+
+- **十张社区谱都经 Re:PhiEdit Next Render 出片**，并与全曲 `teardown` 互相核对，见 [`29-editor-video-observations.md`](04-reference/29-editor-video-observations.md)。六秒窗口只证明该窗口，不冒充整曲评价。
+- **渲染范围坑**：number input 默认 `step=0.1`，61.310/74.372 这类值会被浏览器判无效，编辑器静默回退整曲。自动化必须按 `data-rpas-key` 写字段、设 `step=any`、点击前读回值，完成后 ffprobe 核时长。
+- **采音路线改正**：网格不再过滤真实 onset；BPM 网格只组织乐句，最终落音用 raw onset。删除默认 grid-fill，稀疏段留白；`--bpm` 时优先生成器的 `bpm.static`。十张最终研究谱同步 `<40ms` 达 99.0%–100%。
+- **同步检查同证据**：`sync_check.py` 与生成器一样核对 default + HPSS drum onset，参数统一 hop512/backtrack，避免把真实鼓点判成空气。
+- **几何手序**：圆/扇/框改成左右交替的半圆与邻边路径；扇骨跨过 90°，不再全落右半场。快速句尾 Flick 与下一 note 小于 240ms 时降级 Tap；重音双押与前音小于 250ms 时不硬塞双押。
+- **全局双手推演升级**：`hand_trace.py` 从逐键贪心改成 beam DP（64 状态），Hold 锁手、大跳高代价；同一高 BPM 谱从旧贪心 4 条风险变为可找到 0 风险手序，未改 note 来“消警告”。仍是启发式。
+- **真机看图后修视觉**：旧版非主线 note 0.5 明显太小，默认 `lineLength=6` 又把几何切成满屏杂线；改为普通 1.0 / Cast 0.9，onset 路线停用旧星芒背景，Cast 用有限 `scaleX` 显出圆/扇/框边界。代表窗口优先真实 Cast note 而非背景事件数。
+- **同路径重载坑**：相同文件路径可能不触发有效 change，旧 Render Studio 还持有工程快照。现在先正常 `.rpas-close`，清空 file input 再导入，只传 chart/extra/真实媒体，并读回线事件指纹后才渲染。
+
+---
+
 ## 2026-11-22（深夜）· 首张"从文件到成品"的完整实战：《我的灵魂伴侣在哪里》
 
 ### 新拆解 / 新案例
@@ -611,3 +624,56 @@ RPE 编辑器对这种 note 仍然参与自动判定（所以 combo 增长），
 
 - 所有自制谱背景改为 `bg.png` 独立暗底，曲绘只保留 `illustration` 卡面；不再拿封面模糊拉伸当舞台背景。
 - 新增 `fix_note_endtime.py`，已修复旧工程 BlindingLights-Geo/IN12 与 Love-Faces-IN13 中共 1693 个零拍 endTime。
+
+## 2026-12-27 凌晨（五）：外部教程 → 乐句计划 → 全局双手
+
+- 读取 PCC Wiki、三篇谱师复盘与 Phira 官方 RPE 文档，交叉整理成
+  `docs/04-reference/27-external-tutorials-to-rules.md`。重点不是“多堆线”，而是采音对象、手序、
+  视觉引导、段落焦点和禁用衔接；教程经验与官方字段语义分开写。
+- 新增 `phrase_engine.py` + `build_from_song.py --planner onset`：完整 onset/鼓 onset 量化到 1/4 拍，
+  每 8 拍生成可审计计划，note 标记 `onset / drum+onset / grid-fill`。缺完整时间轴时直接报错，
+  不拿前 20 个 sample 冒充全曲。旧 `fixed` 路线保留。
+- 发现 `analyze_music.py` 旧绝对 RMS 阈值会把 86597 全曲标成 high；改为本曲段落 RMS 三分位，
+  同时保存 `segment_rms` 供核对。旧工程不会自动变好，必须用新分析器重建。
+- 新增 `hand_trace.py`：跨线全局 L/R 推演、Hold 占手、同刻双押、Flick 后同位衔接和 8 拍负担表。
+  86597 fixed 旧谱 1635 notes/16 条风险；onset v2 为 789 notes、计划 onset 来源 98.7%、2 条风险，
+  格式校验 0 error/0 warning。该比较只证明筛查改善，不等于真人手感或艺术质量通过。
+- 新增 `render_window.py`，按真实 note 与线运动事件给 10 张社区谱选 6 秒代表窗口；
+  10 张社区谱与失败研究谱进入编辑器真机渲染队列，完成前不宣称 MP4 已交付。
+- 真机轮询修复：隐藏 `.part` 增长代表仍在渲染；目标 MP4 稳定且 `.part` 消失才算完成，
+  超时上限从约 320 秒提高。不要在 shell 正在读取脚本时热改它，本轮曾因此让一张谱的轮询进程语法退出，已重排队。
+- `pack_phira.py` 改为只打 info/chart 和实际引用资源，分析报告、双手台账、乐句计划不再混入 Phira zip；
+  86597-v2 实测包内仅 `info.yml/bg.png/chart.json/illustration.jpg/song.mp3`。
+
+## 2026-12-27 凌晨（六）：真实 note 进入几何队形
+
+- 新增 `formations.py`：每个中高能 8 拍乐句创建 4–6 条短寿命真实载音符线，组成 ring/fan/frame/diamond；
+  低能句与每第 4 句回静态锚点。不是再增加一层背景装饰，而是让玩家沿图形顶点/边缘打完整乐句。
+- 初版圆阵隔点跳与框体左右对穿会在 1/4 拍产生 400px 以上位移；改为相邻顶点+端点折返、
+  左右边经上下边过渡。高能重音在静态句用 ±184 双押，在运动线组用当前顶点 Flick，不额外制造第三只手。
+- 排查出重音分支曾残留 `line.tap()`，导致同线同点 Tap+Flick 同时物化；删除重复调用后才得到真实风险数。
+- 86597 几何版：167 线（145 条短寿命 cast）、747 notes、onset 来源 98.6%，格式 0 error/0 warning，
+  全局双手启发式 0 风险。计划保留 `beat`（乐句网格）与 `raw_beat`（真实 onset），不再把“来自 onset”
+  却吸到 1/4 拍当作同步；低能句写一留一，5 个完整留白乐句共抑制 45 个候选并留审计。
+  `sync_check` 与分析器统一 median/hop512/backtrack 后，实测中位 1.9ms、<40ms 79.8%、空白小节 8.2%、
+  19 个双押且 94.7% 落正拍。代表渲染窗口 144.027–150.027s；指标仍不替代编辑器 MP4 验收。
+- `validate_chart.py` 不再以“全曲载线 >6”报警，改为按拍去重统计活跃载线，超过 12 条才警告；
+  短寿命线接力的累计线数不等于同屏读谱负担。
+- 详见 `docs/04-reference/28-geometric-cast.md`。
+
+
+## 2026-12-27 下午：几何引擎真正跑通 + 三个静默渲染错误
+
+- **复现升级到结构等价**：`repro.py` 改为逐字段透传（事件层不做 null 过滤、extended 独立透传、
+  控制曲线缺省保持缺省、info.yml 原样继承只换 chart 名）。
+  十张社区谱重建后的 JSON 与原谱**完全相等**，编辑器同刻 PSNR 全部 99 dB（像素相同）。
+  此前"88074/83969/87516 复现失败"是三个独立 bug：层序被过滤、shader/extra 未带、
+  以及脚本用 `ls *.jpg` 猜曲绘把 87516 的 002.png 换掉。
+- **`stage.py`**：判定线刚体编排（ring/polygon/star/arc/ladder/wave + spin/breathe/slide/morph）。
+  线段长度按正多边形边长自动换算 `scaleX ≈ N/6800`。
+- **alpha 事件只有一个"当前值"**：覆盖全曲的初始事件会按 endTime 排到后面，把整首歌锁死；
+  必须用 0 拍零长基值。`flash()` 也不再补 0 拍基值。
+- **三个静默错误**：载入可失败仍继续、渲染面板持旧快照、预览未重绑定。
+  三者都会产出"看起来正常但内容错"的视频。现在 `load` 自带核验、`render-one.sh` 先关旧面板再开。
+- **`stage_probe.py`**：按正确事件语义列出某秒哪些线亮着/在哪/多长，用于把画面和数据对上。
+- 差距仍在：图形间是硬切、位置几乎都在中心、音符与图形互动不足。

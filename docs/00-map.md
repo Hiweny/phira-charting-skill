@@ -15,6 +15,12 @@
 | 写音符：密度、手型、母题 | [`03-workflow/02-chart-authoring.md`](03-workflow/02-chart-authoring.md) + [`04-reference/08-pattern-lexicon.md`](04-reference/08-pattern-lexicon.md) | `chart_builder.py` |
 | 批量产谱：onset 乐句、双手推演、外部教程规则 | [`04-reference/26-playability-pattern-mining.md`](04-reference/26-playability-pattern-mining.md) + [`04-reference/27-external-tutorials-to-rules.md`](04-reference/27-external-tutorials-to-rules.md) | `phrase_engine.py` → `build_from_song.py --planner onset` → `hand_trace.py` |
 | 让判定线"演起来" | [`03-workflow/03-judge-line-choreography.md`](03-workflow/03-judge-line-choreography.md) + [`04-reference/11-note-and-line-choreography.md`](04-reference/11-note-and-line-choreography.md) | 路线 B 里 `seek` + `shot` 看 |
+| **社区谱师的演出技法（采音依据/连贯性/父线/禁手）** | [`04-reference/33-techniques-from-charters.md`](04-reference/33-techniques-from-charters.md) | 读第 3、4、5 条，直接对应 `perform.py` 与 `stage.py` |
+| **想看社区谱到底怎么"构图"（长线/镜像/负空间）** | [`04-reference/32-composition-language.md`](04-reference/32-composition-language.md) | `stage_probe.py` 拆社区谱 → `stage.corridor/funnel` |
+| **用判定线拼出闭合图形并整组旋转/呼吸** | [`04-reference/31-line-geometry.md`](04-reference/31-line-geometry.md) | `stage.py`（先跑 `tmp-ring` 那种最小例）→ 编辑器 Render 验证 |
+| **渲染出来却是别的谱 / 定不上时间 / 片长不对** | [`06-qc/05-silent-render-failures.md`](06-qc/05-silent-render-failures.md) | `rpe.mjs load`（自带核验）→ `render-one.sh`（先关旧面板） |
+| **让真实 note 参与圆/扇/框/菱形，并检查双手路径** | [`04-reference/28-geometric-cast.md`](04-reference/28-geometric-cast.md) | `formations.py` + `build_from_song.py --planner onset` → `hand_trace.py` |
+| **看社区/自制谱真机 MP4，反推线与手序** | [`04-reference/29-editor-video-observations.md`](04-reference/29-editor-video-observations.md) | 编辑器 Render → ffprobe 核时长 → 抽帧联系表 → `teardown.py` 对照 |
 | 加图片 / 文字 / 视频 / shader | [`03-workflow/04-effects.md`](03-workflow/04-effects.md) + [`04-reference/13-media-layers.md`](04-reference/13-media-layers.md) | `add_paint` / `add_gif` / `add_effect` |
 | 卡同步、调手感、排键 | [`03-workflow/08-groove-and-sync.md`](03-workflow/08-groove-and-sync.md) | `tools/sync_check.py` |
 | 定难度、定画面比例 | [`03-workflow/05-difficulty-and-proportion.md`](03-workflow/05-difficulty-and-proportion.md) | `tools/difficulty_predict.py` |

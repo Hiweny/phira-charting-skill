@@ -454,6 +454,18 @@ def check_chart(chart: dict) -> Dict[str, Any]:
         for ni, n in enumerate(notes):
             _check_note(li, ni, n, stats)
 
+    # 短寿命线组会让全曲累计载线很多，但真正影响读谱的是同一拍内有多少条。
+    # 用每拍去重后的载线数替代“全曲 >6 条”这种会误伤圆阵/线接力的旧警告。
+    lines_per_beat: Dict[int, set] = {}
+    for li, notes in enumerate(notes_by_line):
+        for n in notes:
+            try:
+                beat = parse_bt(n.get("startTime"))
+            except (TypeError, ValueError):
+                continue
+            lines_per_beat.setdefault(int(beat), set()).add(li)
+    stats["max_playing_lines_per_beat"] = max((len(v) for v in lines_per_beat.values()), default=0)
+
     _check_duplicates(lines, notes_by_line, stats)
     _check_line_kinds(lines, stats)
     stats["chart_time"] = duration
@@ -650,6 +662,33 @@ def _check_duplicates(lines: List[dict], notes_by_line: List[List[dict]],
             )
 
 
+def _check_flick_tap_ban(lines: List[dict], segs: List[Tuple[float, float]]) -> None:
+    """Flick 之后 240ms 内、同一 x 上出现 Tap/Hold —— 社区公认的禁手。
+
+    原因：Flick 是同手快速甩出的动作，紧接同位置的下落键会被同一只手卷入，
+    读谱上手也来不及回位。允许的写法是把 Tap 叠在 Flick 同一时刻，或换 x。
+    这里按 240ms / 同一 x（±1）判定"，命中就记 ERROR（不是 warning）。
+    """
+    hits = 0
+    for line in lines:
+        notes = [n for n in (line.get("notes") or []) if is_triplet(n.get("startTime"))]
+        for i, n in enumerate(notes):
+            if n.get("type") != 3:            # 3 = Flick
+                continue
+            t0 = _beat_to_seconds(parse_bt(n["startTime"]), segs)
+            x0 = n.get("positionX", 0)
+            for m in notes[i + 1:]:
+                t1 = _beat_to_seconds(parse_bt(m["startTime"]), segs)
+                if t1 - t0 > 0.24:
+                    break
+                if t1 <= t0:
+                    continue
+                if m.get("type") in (1, 2) and abs(m.get("positionX", 0) - x0) <= 1:
+                    hits += 1
+    if hits:
+        ERRORS.append(f"存在 {hits} 处 Flick 后 240ms 内同 x 放置 Tap/Hold（社区禁手）")
+
+
 def _beat_to_seconds(beat: float, segs: List[Tuple[float, float]]) -> float:
     total = 0.0
     for i, (start, bpm) in enumerate(segs):
@@ -766,7 +805,8 @@ def check_extra(extra: Optional[dict], stats: Dict[str, Any]) -> None:
 def print_report(stats: Dict[str, Any], path: str) -> None:
     print("\n=== Chart Report ===")
     print(f"Input         : {path}")
-    print(f"Lines         : {stats['lines']} (playing {stats['playing_lines']})")
+    print(f"Lines         : {stats['lines']} (playing {stats['playing_lines']}, "
+          f"max/beat {stats.get('max_playing_lines_per_beat', 0)})")
     types = stats["types"]
     total = sum(types.values()) or 1
     parts = [f"{name} {types[t]} ({types[t]/total:.1%})"
@@ -811,8 +851,10 @@ def semantic_warnings(stats: Dict[str, Any]) -> None:
                 "只有 1 条线承载音符，且没有演出线分担视觉——"
                 "建议补 2 条以上零音符演出线（六星芒 / 隧道 / 光环）"
             )
-    if stats["playing_lines"] > 6:
-        WARNINGS.append("超过 6 条线承载音符，读谱难度可能过高")
+    if stats.get("max_playing_lines_per_beat", 0) > 12:
+        WARNINGS.append(
+            f"同一拍内有 {stats['max_playing_lines_per_beat']} 条线承载音符，读谱难度可能过高"
+        )
     if stats.get("avg_nps") is not None and stats["avg_nps"] < 1:
         WARNINGS.append("平均 NPS < 1，可能过于稀疏")
     if stats["line_events"]:

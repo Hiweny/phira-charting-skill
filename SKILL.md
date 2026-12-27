@@ -23,7 +23,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 > 自己先看，再交给主人。
 >
 > **如果本机装了 RPE Next**：优先用 [`mods/rpen-bridge`](mods/rpen-bridge/README.md)（[说明](docs/07-rpen-bridge/00-overview.md)、
-> [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek` 到点上 `shot` 截图、
+> [实操循环](docs/07-rpen-bridge/01-agent-loop.md)）——在真编辑器里改 4–8 小节、`seek`、`shot`、
 > 自己看图再改，比导出 JSON 让主人试快一个数量级。开局先 `status` 确认有音频、BPM 图正确、
 > 记下 `revision`；每次改完至少截 3 张（段首、最密处、段尾）。
 > 需要原生生成器（曲线轨迹 / 文字拼合 / 噪域 / 振动）就用 `cmd` 转发，见
@@ -42,7 +42,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 
 | | **A 代码层** | **B 本机编辑器** |
 |---|---|---|
-| 怎么干 | 用 `tools/chart_builder.py` 直接生成 `chart.json`，离屏渲染验证 | 在 Re:PhiEdit Next 里改，`seek` 到点上 `shot` 截图 |
+| 怎么干 | 用 `tools/chart_builder.py` 直接生成 `chart.json`，做结构与双手检查 | 在 Re:PhiEdit Next 里改，`seek` 到点上 `shot` 截图 |
 | 强项 | 量：几百个音符、精确到 1/16 的阵列、可 diff 可复现 | 味：曲线弧度、甩线时机、真实渲染观感 |
 | 验证 | `selfcheck.sh`（结构→指标→联系表） | 编辑器真实画面 + 顶栏「渲染」出视频 |
 | 交付 | `package_chart.sh` → zip | `dump` 落盘 + `pack_phira.py` 出 zip |
@@ -82,7 +82,7 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 3. **你自己的审美判断**（只要你能说出理由）
 
 所以：允许超标、允许反套路、允许"手册没写过"的做法。
-**唯一不可协商的是格式硬规则（R1–R16）**——那是能不能导入、能不能被真机正确渲染的问题。
+**唯一不可协商的是格式硬规则（R1–R17）**——那是能不能导入、能不能被真机正确渲染的问题。
 
 ---
 
@@ -105,7 +105,11 @@ description: 制作 / 修改 / 校验 Phira(RPE 格式) 谱面时使用。覆盖
 | R13 | **交付前必须跑 `tools/sync_check.py`**：同步率 <40ms ≥70%、空白小节 ≥8%、双押正拍率 ≥55%。不过就是「打空气」，改线和特效都没用。 |
 | R14 | **交付前再跑 `tools/playability_check.py`（0 error）与 `tools/difficulty_predict.py`（预测与标称偏差 ≤0.8）**。 |
 | R15 | **代码批量产谱优先走 `--planner onset`**：先用完整 onset 做 8 拍乐句计划，再跑 `hand_trace.py` 看全局双手；缺完整 onset 时重跑分析，禁止用 sample 补全曲。fixed 旧路线保留作对照。 |
-| R16 | **真机渲染不能只看目标 MP4 是否存在**：编辑器先写隐藏 `.part`，提交后才变 MP4；`.part` 增长代表仍在渲染，轮询脚本不得提前误报失败。 |
+| R16 | **真机渲染不能只看目标 MP4 是否存在**：编辑器先写隐藏 `.part`，提交后才变 MP4；`.part` 增长代表仍在渲染。范围字段按 `data-rpas-key` 写入并设 `step=any`，点击前读回 start/end，完成后用 ffprobe 核时长，防止小数秒被 step 校验静默忽略后渲染整曲。 |
+| R18 | **判定线的 alpha 只能有一个"当前值"**：RPE 取"最后一个 startTime ≤ t 的事件"取值。禁止写覆盖全曲的初始 alpha 事件（会按 endTime 排序把整首歌锁死），初始值用 `event(0, 0, a, a)` 零长基值；`flash()` 也不得补 0 拍基值。图形动作用 `tools/stage.py`，排查用 `tools/stage_probe.py`。 |
+| R19 | **渲染前必须"关旧面板 → 开新面板"**：渲染面板持有打开时的谱面快照，只 load 不重开面板会渲出上一张谱（标题对、内容错）。`tools/render-one.sh` 已固化这个顺序，别自己拼。 |
+| R20 | **`load` 必须核验**：读回 `judgeLineList` 音符总数与 `META.name`，与目标 chart.json 不一致就报错。编辑器对空谱会静默拒绝载入，继续跑只会拍到上一张谱。 |
+| R17 | **禁止为凑密度自动 grid-fill**：BPM 网格只组织乐句，真实 onset 不因离网格远就丢弃；没有声音证据的稀疏段宁可留白。`--bpm` 人工校准后优先生成 `bpm.static`，同步检查与生成器使用同一 BPM 和同一 onset 证据。 |
 
 完整踩坑表：[`docs/02-pitfalls/PITFALLS.md`](docs/02-pitfalls/PITFALLS.md)。
 
@@ -228,11 +232,11 @@ c.save_extra("extra.json")
 | L2.5 视觉 | `contact_sheet.png` | 无全黑帧、线用满屏幕、高潮明显更密、相邻帧不同构图 |
 | L3 运动 | `--video` 关键段 + 逐帧看 | 下落方向一致、无黏线/闪现、转场有事件 |
 | L3.5 媒体 | 贴图/文字/视频/shader 抽帧 | 贴图不挡 note、文字按时消失、shader 卡乐句 |
-| L4 真机 | Phira 本体导入 zip | 皮肤/打击特效/掉帧/手感 |
+| L4 编辑器 | Render 面板导出 MP4 + 逐帧观看 | note/判定线可见、几何与手序按乐句成立、转场无遮挡 |
+| L5 移动实玩 | 用户手机/平板导入最终 zip | 皮肤、延迟、真实手感与性能；由用户反馈后回填 |
 
-L4 的做法（下载 Phira、无显示器环境、谱面放哪、已知黑屏坑）：
-[`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)。
-本地预览只验证结构与构图；**观感与手感必须过真机**。
+本地预览只验证结构与构图；**视觉验收必须用 Re:PhiEdit Next 的真实 Render 输出，不能用离屏视频代替**。
+十张社区谱的真机观察与对照规则见 [`docs/04-reference/29-editor-video-observations.md`](docs/04-reference/29-editor-video-observations.md)。
 
 > **制谱过程中就要看图**，不要写完才自检。
 > 每完成一个段落，立刻用 `--contact-sheet` 抽 6–10 帧；不合格当场改。
@@ -323,6 +327,7 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 | `tools/hand_trace.py` | **全局双手推演**：跨线步距、Hold 占手、左右负载、危险衔接 |
 | `tools/render_window.py` | 按真实 note + 线运动事件选择编辑器代表渲染窗口 |
 | `tools/geometry.py` | 几何积木：星芒/扫线/公转/利萨如/玫瑰线/边框 |
+| `tools/formations.py` | **短寿命几何演奏线组**：圆/扇/框/菱形，真实 note 与邻接手序 |
 | `tools/rpen_bridge/rpen.mjs` | **B 线入口**：CDP 驱动 RPE Next —— `status/get/patch/script/cmd/seek/shot/setfile` |
 | `tools/rpen_bridge/patch-upstream.ps1` | 编辑器升级覆盖 `main.cjs` 后，一条命令重打调试端口补丁 |
 | `mods/rpen-bridge/` | RPE Next 模组：把编辑器能力暴露成 `window.rpenBridge`（含 `cmd` 原生命令转发） |
@@ -338,6 +343,7 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 **note 与线的"活法"**（发射器线 / 线即轨迹 / 拟物化 / 光柱 / 速度视差 /
 扇阵 / 线框空间 / 叠音接音）：
 [`docs/04-reference/11-note-and-line-choreography.md`](docs/04-reference/11-note-and-line-choreography.md)
+· 短寿命几何演奏线组与手序：[`28-geometric-cast.md`](docs/04-reference/28-geometric-cast.md)
 · 案例：[`10-case-shiluozhiyu.md`](docs/04-reference/10-case-shiluozhiyu.md)
 
 **颜色 / 节奏交互 / 线框空间**（两态结构 / 灰阶—色差对切 / 双线对打 /
@@ -374,3 +380,4 @@ note 轨迹与 3D 的系统做法：[编排手册](docs/04-reference/11-note-and
 
 **真机验证**（Phira 下载 / Xvfb / 谱面目录 / 黑屏坑）：
 [`docs/06-qc/03-real-engine.md`](docs/06-qc/03-real-engine.md)
+

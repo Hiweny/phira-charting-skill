@@ -89,8 +89,16 @@ def main():
         # 与 analyze_music.detect_onsets 使用同一套标准：aggregate=median、hop=512、backtrack=True。
         # 旧版这里用 hop=256/backtrack=False，会把已按 analysis.json 精确落音的谱误报成不同步。
         oenv = librosa.onset.onset_strength(y=y, sr=sr, hop_length=512, aggregate=np.median)
-        onsets = np.array(sorted(librosa.onset.onset_detect(
-            onset_envelope=oenv, sr=sr, hop_length=512, backtrack=True, units='time')))
+        default_onsets = librosa.onset.onset_detect(
+            onset_envelope=oenv, sr=sr, hop_length=512, backtrack=True, units='time')
+        # 生成器也会采用 HPSS 后的鼓 onset；检查器必须核对同一份声音证据，不能把真实鼓点判成空气。
+        _, y_percussive = librosa.effects.hpss(y)
+        drum_onsets = librosa.onset.onset_detect(
+            y=y_percussive, sr=sr, hop_length=512, backtrack=True, units='time')
+        onsets = np.array(sorted(set(round(float(t), 6) for t in default_onsets) |
+                                 set(round(float(t), 6) for t in drum_onsets)))
+        res['default_onsets'] = len(default_onsets)
+        res['drum_onsets'] = len(drum_onsets)
         ts = np.array([args.offset + b * per for b, _, _ in notes])
         devs = []
         for t in ts:

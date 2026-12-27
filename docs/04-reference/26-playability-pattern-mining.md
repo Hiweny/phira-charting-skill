@@ -54,7 +54,7 @@
 
 ### 3. 只修真正不可玩的跳位
 
-`dedupe_and_limit_jumps` 只限制 **0.5 拍内 >368px** 的大跳；不再禁止同键连打和 184px 小跳。
+`dedupe_and_limit_jumps` 只限制 **0.5 拍内 >368px** 的大跳；不再禁止同键续打和 184px 小跳。
 
 ### 4. 段落网格
 
@@ -101,3 +101,9 @@ python3 tools/hand_trace.py Own-v2 --out Own-v2/hands.md
 - 86597 试验：旧 fixed 谱 1635 notes、双手风险 16 条；v2 为 789 notes、计划 onset 来源 98.7%、双手风险 2 条，格式校验 0 error / 0 warning。这里的“风险下降”只是启发式筛查，仍需真机视频与真人复核。
 - `hand_trace.py` 已把跨线相邻、Hold 占手、同刻左右分工与 Flick 后同位衔接放进同一时间轴，不再只看单线。
 - `render_window.py` 同时按真实 note 和线运动事件选 6 秒代表窗口，避免所有社区谱都机械地从 30 秒开始。
+
+后续几何版已不再只有 3 条固定载线：145 条短寿命 cast 按乐句接力，真实 note 参与圆/扇/框/菱形。
+当前 86597 最终结构版为 167 线、706 notes、100% 真实 onset 来源、0 error/0 warning、双手启发式 0 风险；
+同步中位 1.1ms、<40ms 100%、空白小节 8.3%。十张研究谱同步 <40ms 为 99.0%–100%，beam DP 均可找到 0 风险路径。
+具体队形、手序修正与验收边界见 [`28-geometric-cast.md`](28-geometric-cast.md)，社区/自制真机对照见
+[`29-editor-video-observations.md`](29-editor-video-observations.md)。风险数不能代替连续视频与真人手感。

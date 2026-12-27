@@ -44,6 +44,9 @@ def create_cast(chart, phrase):
         line.cast_cy = y
         line.cast_deg = deg
         line.speed([event(0, 1.0, 10.0, 10.0)])
+        # 默认 lineLength=6 会让每条切线贯穿数块屏幕，六条线只剩杂乱交叉。
+        # 缩短为有限线段，圆/扇/框的边界才可辨；note 判定不受贴图长度影响。
+        line.scale(x={'ring': 0.055, 'diamond': 0.06, 'frame': 0.09, 'fan': 0.08}[kind])
         # 从收拢姿态展开，句尾略收；一个线组共享同一时间窗和变换。
         line.movex([event(start, start + 0.5, x * 0.55, x, easing=6),
                     event(max(start + 0.5, end - 0.5), end + 0.01, x, x * 0.82, easing=3)])

@@ -50,12 +50,14 @@ try {
   } else if (op === 'load') {
     const dir = rest[0];
     const { resolve } = await import('node:path');
-    const names = (await readdir(dir)).filter(name => ['.json', '.mp3', '.ogg', '.wav', '.png', '.jpg', '.jpeg'].includes(extname(name).toLowerCase()) && name !== 'info.yml');
-    const chart = names.find(name => name.endsWith('.json'));
-    const media = names.filter(name => name !== chart);
+    const names = (await readdir(dir)).filter(name => ['.json', '.mp3', '.ogg', '.wav', '.png', '.jpg', '.jpeg', '.glsl'].includes(extname(name).toLowerCase()) && !['info.yml', 'analysis.json'].includes(name));
+    const chart = names.includes('chart.json') ? 'chart.json' : names.find(name => name.endsWith('.json'));
+    const media = names.filter(name => name !== chart && (extname(name).toLowerCase() !== '.json' || name === 'extra.json'));
     const files = [join(dir, chart), ...media.map(name => join(dir, name))].map(p => resolve(p));
     const doc = await c.send('DOM.getDocument', { depth: -1, pierce: true });
     const q = await c.send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: '#file-input' });
+    await c.send('DOM.setFileInputFiles', { files: [], nodeId: q.result.nodeId });
+    await new Promise(resolve => setTimeout(resolve, 150));
     await c.send('DOM.setFileInputFiles', { files, nodeId: q.result.nodeId });
     console.log(JSON.stringify({ injected: files.length, files }));
   } else if (op === 'seek') {

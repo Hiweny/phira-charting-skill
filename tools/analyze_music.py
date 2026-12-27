@@ -240,7 +240,7 @@ def plot(y, sr, out: str, bpm_info: Dict[str, Any]) -> None:
     axes[0].plot(t, y, linewidth=0.3, color="#4a90d9")
     axes[0].set_ylabel("Waveform")
 
-    onset_env = librosa.onset.onset_strength(y=y, sr=sr)
+    onset_env = librosa.onset.onset_strength(y=y, sr=sr, aggregate=np.median)
     ot = librosa.frames_to_time(np.arange(onset_env.size), sr=sr)
     axes[1].plot(ot, onset_env, linewidth=0.6, color="#d9534f")
     axes[1].set_ylabel("Onset")

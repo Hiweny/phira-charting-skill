@@ -91,16 +91,19 @@ def build(args):
         energy = labels[index] if index < len(labels) else ("high" if span > 20 and index % 2 else "mid")
         high = energy == "high"
         motif = section_motif(index, energy)
-        if high:
-            if args.style == "starburst":
-                beats = [b for b in range(int(start), int(end), 4)]
-                geo.starburst(rays, start, beats, duration=0.45, alpha=80)
-                geo.sweep(orbits[0], start, start + 4, -60, 60)
+        # onset 路线的主角是真实载音符 Cast；不再用 12 条星芒和长期公转线盖住几何顶点。
+        # fixed 旧路线完整保留原有背景，供历史对照。
+        if planner != "onset":
+            if high:
+                if args.style == "starburst":
+                    beats = [b for b in range(int(start), int(end), 4)]
+                    geo.starburst(rays, start, beats, duration=0.45, alpha=80)
+                    geo.sweep(orbits[0], start, start + 4, -60, 60)
+                else:
+                    geo.orbit(orbits[0], start, end, cx=0, cy=0, radius=300, samples=48, turns=4)
+                    geo.spin(orbits[1], start, min(end, start + 8), turns=2)
             else:
-                geo.orbit(orbits[0], start, end, cx=0, cy=0, radius=300, samples=48, turns=4)
-                geo.spin(orbits[1], start, min(end, start + 8), turns=2)
-        else:
-            geo.orbit(orbits[0], start, end, cx=-120, cy=40, radius=280, samples=32, turns=2)
+                geo.orbit(orbits[0], start, end, cx=-120, cy=40, radius=280, samples=32, turns=2)
         if planner == "onset":
             # v2：每个 8 拍先有计划，再物化成 note；每颗都可在 phrase-plan 中审计真实声音来源。
             for phrase in phrases_by_section.get(index, []):
@@ -178,10 +181,11 @@ def build(args):
             i += 1
             b += step
 
-    if args.style == "rose":
-        geo.rose(curve, max(0, total - 40), total, radius=300, petals=5, samples=96)
-    else:
-        geo.lissajous(curve, total * 0.55, total * 0.55 + 8, ax=320, ay=220, fx=3, fy=2, samples=64)
+    if planner != "onset":
+        if args.style == "rose":
+            geo.rose(curve, max(0, total - 40), total, radius=300, petals=5, samples=96)
+        else:
+            geo.lissajous(curve, total * 0.55, total * 0.55 + 8, ax=320, ay=220, fx=3, fy=2, samples=64)
 
     dedupe_and_limit_jumps(chart)
     # RPE 默认可见时间是 0.0；0 会按"0 秒可见"渲染成一片方块/白点，统一补 999999

@@ -323,6 +323,8 @@ class Line:
         self.extended: Dict[str, Any] = {}
         self.extra_layers: List[Dict[str, Any]] = []  # 第 2..n 个 eventLayer（原样透传）
         self.extra_events: Dict[str, Any] = {}  # 主层里除五大事件外的其它事件（文字/光圈/GIF…）
+        self.extra_line_fields: Dict[str, Any] = {}  # 复现时透传控制曲线/原始 numOfNotes 等元数据
+        self.omit_line_fields: set = set()  # 原谱缺省字段在复现时也保持缺省
         self.is_gif = False
         self.is_cover = 0
         self.default_end: Any = 3600  # 单点事件的默认结束时间（拍）
@@ -447,9 +449,14 @@ class Line:
         return self
 
     def scale(self, x: float = 1.0, y: float = 1.0, start=0, end=None) -> "Line":
-        """固定纹理缩放（生成一个恒定事件）。"""
+        """固定纹理缩放（整首歌恒定的 scaleX/scaleY）。
+
+        注意：startTime 与 endTime 相同的事件会被渲染器忽略，
+        线会退回默认长度（4000 宽，贯穿整屏）。社区谱的 scaleX 事件都是
+        有时间跨度的，这里默认铺到全曲。
+        """
         if end is None:
-            end = start
+            end = max(float(self.default_end if isinstance(self.default_end, (int, float)) else 0), start + 1.0)
         self.extended.setdefault("scaleXEvents", []).append(event(start, end, x, x))
         self.extended.setdefault("scaleYEvents", []).append(event(start, end, y, y))
         return self
@@ -467,19 +474,24 @@ class Line:
                 "bezier": 0, "bezierPoints": [0.0, 0.0, 0.0, 0.0], "linkgroup": 0,
             }]
             print("[WARN] 线 %r 有真音符但没有 speedEvents，已自动补 speed=10" % self.name)
-        return {
+        def _sorted(events):
+            # 生成器经常先写 0 拍的初始化帧，再补 t0 之后的烘焙帧；RPE 要求事件按时间升序。
+            return sorted(events, key=lambda e: (parse_bt(e["startTime"]), parse_bt(e["endTime"])))
+
+        result = {
             "Group": self.group,
             "Name": self.name,
             "Texture": self.texture,
             "anchor": self.anchor,
             "bpmfactor": self.bpm_factor,
             "eventLayers": [{
-                "alphaEvents": self._alpha,
-                "moveXEvents": self._movex,
-                "moveYEvents": self._movey,
-                "rotateEvents": self._rotate,
-                "speedEvents": speed_events,
-                **self.extra_events,
+                "alphaEvents": _sorted(self._alpha),
+                "moveXEvents": _sorted(self._movex),
+                "moveYEvents": _sorted(self._movey),
+                "rotateEvents": _sorted(self._rotate),
+                "speedEvents": _sorted(speed_events),
+                **{k: (_sorted(v) if isinstance(v, list) and v and isinstance(v[0], dict)
+                       and "startTime" in v[0] else v) for k, v in self.extra_events.items()},
             }, *self.extra_layers],
             "extended": self.extended,
             "father": self.father,
@@ -487,16 +499,26 @@ class Line:
             "isGif": bool(self.is_gif),
             "notes": self.notes,
             "numOfNotes": len(self.notes),
-            "posControl": [],
-            "sizeControl": [],
-            "skewControl": [],
-            "yControl": [],
-            "alphaControl": [
-                {"alpha": 1.0, "easing": 1, "x": 0.0},
-                {"alpha": 1.0, "easing": 1, "x": 9999999.0},
-            ],
+            # 控制曲线不能留空数组：渲染器按曲线求值，空数组会得到 0，
+            # 于是线宽/音符尺寸归零——表现就是"判定线在、note 永远看不见"。
+            # 原版 RPE 与社区谱都写这两个端点，此处照抄。
+            "posControl": _control("pos", 1.0),
+            "sizeControl": _control("size", 1.0),
+            "skewControl": _control("skew", 0.0),
+            "yControl": _control("y", 1.0),
+            "alphaControl": _control("alpha", 1.0),
             "zOrder": self.z_order,
         }
+        result.update(self.extra_line_fields)
+        for key in self.omit_line_fields:
+            result.pop(key, None)
+        return result
+
+
+def _control(key, value):
+    """RPE 控制曲线的标准两端点（0 → 9999999，常量值）。"""
+    return [{"easing": 1, key: float(value), "x": 0.0},
+            {"easing": 1, key: float(value), "x": 9999999.0}]
 
 
 def _normalize_events(events: Iterable, alpha: bool = False,
@@ -563,6 +585,8 @@ class Chart:
         self.lines: List[Line] = []
         self.groups: List[str] = ["Default"]
         self.effects: List[Dict[str, Any]] = []
+        self.extra_chart_fields: Dict[str, Any] = {}
+        self.omit_chart_fields: set = set()
         self.bpm_list: List[Dict[str, Any]] = [{"bpm": float(bpm), "startTime": bt(0)}]
         self.meta = {
             "RPEVersion": int(rpe_version),
@@ -667,6 +691,9 @@ class Chart:
         # 两边都写，保证编辑器与播放器都能看到。
         if self.effects:
             d["effects"] = [dict(e) for e in self.effects]
+        d.update(self.extra_chart_fields)
+        for key in self.omit_chart_fields:
+            d.pop(key, None)
         return d
 
     def save(self, path: str = "chart.json") -> str:

@@ -48,8 +48,15 @@ def build_repro(source):
     bpm = source["BPMList"][0]["bpm"]
     chart = Chart(bpm=bpm, song=meta.get("song", "song.mp3"), name=meta.get("name", "repro"),
                   charter=meta.get("charter", "agent"), level=meta.get("level", "IN 13"),
-                  difficulty=13.0, duration=meta.get("duration", 120))
-    chart.meta.update({k: meta.get(k, chart.meta.get(k)) for k in ("offset", "background", "illustration", "RPEVersion")})
+                  difficulty=13.0, duration=meta.get("duration", 120),
+                  composer=meta.get("composer", "Unknown"), chart_id=meta.get("id", "chart"),
+                  offset_ms=meta.get("offset", 0), rpe_version=meta.get("RPEVersion", 170))
+    chart.meta = dict(meta)
+    chart.extra_chart_fields = {key: value for key, value in source.items()
+                                if key not in ("BPMList", "META", "judgeLineGroup", "judgeLineList")}
+    for key in ("chartTime", "multiLineString", "multiScale"):
+        if key not in source:
+            chart.omit_chart_fields.add(key)
     chart.bpm_list = [dict(entry) for entry in source.get("BPMList") or chart.bpm_list]
 
     for group in source.get("judgeLineGroup") or []:
@@ -61,31 +68,51 @@ def build_repro(source):
         created = chart.add_line(line.get("Name") or f"Line{index}", group=line.get("Group", 0),
                                  father=line.get("father", -1), texture=line.get("Texture") or "line.png",
                                  z_order=line.get("zOrder", 0))
+        created.anchor = list(line.get("anchor") or [0.5, 0.5])
+        created.bpm_factor = float(line.get("bpmfactor", 1.0))
+        created.is_cover = int(line.get("isCover", 0))
+        created.is_gif = bool(line.get("isGif", False))
+        for key in ("numOfNotes", "posControl", "sizeControl", "skewControl", "yControl", "alphaControl"):
+            if key in line:
+                created.extra_line_fields[key] = line[key]
+        handled = {"Group", "Name", "Texture", "anchor", "bpmfactor", "eventLayers", "extended",
+                   "father", "isCover", "isGif", "notes", "zOrder", "numOfNotes", "posControl",
+                   "sizeControl", "skewControl", "yControl", "alphaControl"}
+        for key, value in line.items():
+            if key not in handled:
+                created.extra_line_fields[key] = value
+        for key in ("anchor", "bpmfactor", "extended", "isGif", "notes", "numOfNotes", "posControl",
+                    "sizeControl", "skewControl", "yControl", "alphaControl"):
+            if key not in line:
+                created.omit_line_fields.add(key)
+            elif key == "bpmfactor":
+                created.extra_line_fields[key] = line[key]  # 保留原谱的 int/float 字面类型
         created.notes = [dict(note) for note in line.get("notes") or []]
-        layers = [layer for layer in (line.get("eventLayers") or []) if isinstance(layer, dict)]
+        # eventLayers 是固定槽位数组，null 占位不能过滤：过滤会把后续层左移，
+        # 多载层/文字层的层序随之改变。主层只读取 dict，其余槽位原样重建。
+        layers = list(line.get("eventLayers") or [])
+        main_layer = layers[0] if layers and isinstance(layers[0], dict) else {}
+        # extended 是独立扩展层，不是额外 eventLayer，也不能因为 textEvents 在主层
+        # 就把整层搬走：歌词线的 move/rotate/alpha 仍必须留在 eventLayers[0]。
         if isinstance(line.get("extended"), dict):
-            layers.append(line["extended"])
-        text_layers = [layer for layer in layers if layer.get("textEvents")]
-        if text_layers:
-            # 文字线：整层放进 extended（RPE 的文字就住在扩展层里）
-            created.extended = dict(text_layers[0])
-            layers = [layer for layer in layers if layer is not text_layers[0]]
-        for layer in layers[:1]:  # 主层：五大事件进私有数组，其余（文字/光圈/贴图）原样保留
-            for key, attribute in (("alphaEvents", "_alpha"), ("moveXEvents", "_movex"),
-                                   ("moveYEvents", "_movey"), ("rotateEvents", "_rotate"),
-                                   ("speedEvents", "_speed")):
-                if layer.get(key):
-                    getattr(created, attribute).extend(dict(event) for event in layer[key])
-            for key, value in layer.items():
-                if key not in ("alphaEvents", "moveXEvents", "moveYEvents", "rotateEvents", "speedEvents") and isinstance(value, list) and value:
-                    created.extra_events[key] = value
+            created.extended = dict(line["extended"])
+        for key, attribute in (("alphaEvents", "_alpha"), ("moveXEvents", "_movex"),
+                               ("moveYEvents", "_movey"), ("rotateEvents", "_rotate"),
+                               ("speedEvents", "_speed")):
+            if main_layer.get(key):
+                getattr(created, attribute).extend(dict(event) for event in main_layer[key])
+        for key, value in main_layer.items():
+            if key not in ("alphaEvents", "moveXEvents", "moveYEvents", "rotateEvents", "speedEvents") and isinstance(value, list) and value:
+                created.extra_events[key] = value
         if len(layers) > 1:
-            created.extra_layers = [dict(layer) for layer in layers[1:]]
+            created.extra_layers = list(layers[1:])
+    chart.groups = list(source.get("judgeLineGroup") or chart.groups)
     return chart
 
 
 def compare(source, rebuilt):
-    report = {"lines": [len(source.get("judgeLineList") or []), len(rebuilt["judgeLineList"])], "fields": {}}
+    report = {"lines": [len(source.get("judgeLineList") or []), len(rebuilt["judgeLineList"])],
+              "structureEqual": source == rebuilt, "fields": {}}
     diffs = {"noteTime": 0.0, "noteX": 0, "events": {}}
     for index, (a, b) in enumerate(zip(source["judgeLineList"], rebuilt["judgeLineList"])):
         notes_a, notes_b = a.get("notes") or [], b.get("notes") or []
@@ -114,11 +141,22 @@ def main():
     chart.save(os.path.join(args.out, "chart.json"))
     info = os.path.join(args.out, "info.yml")
     chart.save_info(info)
+
+    # info.yml 是"容器"不是谱面：useRpe170Speed / noteUniformScale / backgroundDim /
+    # holdPartialCover 这些开关直接决定音符怎么被渲染。缺一个，画面就全变。
+    # 所以原样继承原谱 info.yml，只把频谱文件名换成 chart.json。
+    base_dir = args.chart if os.path.isdir(args.chart) else os.path.dirname(args.chart)
+    src_info = os.path.join(base_dir, "info.yml")
+    if os.path.isfile(src_info):
+        import re
+        text = open(src_info, encoding="utf-8").read()
+        text = re.sub(r"(?m)^chart:.*$", "chart: chart.json", text)
+        text = re.sub(r"(?m)^format:.*$", "format: rpe", text)
+        open(info, "w", encoding="utf-8").write(text)
     text = open(info, encoding="utf-8").read().replace("format: null", "format: rpe").replace("aspectRatio: 1.0", "aspectRatio: 1.7777778")
     open(info, "w", encoding="utf-8").write(text)
 
     # extra.json（BPM 变更 + shader 特效）原样带上：这是声明式数据，重建没有意义
-    base_dir = args.chart if os.path.isdir(args.chart) else os.path.dirname(args.chart)
     extra_src = os.path.join(base_dir, "extra.json")
     if os.path.isfile(extra_src):
         import shutil
