@@ -71,7 +71,7 @@ def profile(chart, bpm, dt=0.25):
         sp = [sample(lay["speedEvents"], t, 1.0) for t in ts]
         types = {}
         for n in notes:
-            k = {1: "tap", 2: "drag", 3: "hold", 4: "flick"}.get(n.get("type"), str(n.get("type")))
+            k = {1: "tap", 2: "hold", 3: "flick", 4: "drag"}.get(n.get("type"), str(n.get("type")))
             types[k] = types.get(k, 0) + 1
         xs = [n["positionX"] for n in notes]
         rows.append({

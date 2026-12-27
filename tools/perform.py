@@ -310,6 +310,9 @@ def build(analysis, bpm, name, level, charter="雨檐", profile=None, planner_ph
 
 SPINE_LANES = [-480, -360, -240, -120, 0, 120, 240, 360, 480]
 
+# 十拍一个循环，约等于 tap 50% / drag 30% / hold 10% / flick 10%
+NOTE_CYCLE = ("tap", "tap", "drag", "tap", "drag", "hold", "tap", "drag", "tap", "flick")
+
 
 def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     from phrase_engine import plan_phrases
@@ -338,6 +341,22 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
     # 持续慢转：每 8 拍一个正弦弧（±3.2°/±2.2°），三条线错相位。
     # 这比"每句换一个图形"更接近社区谱的呼吸感，事件量也小。
     steps = int(total * 2)
+    # 段落级"甩出去再拉回来"：每 8 句，让**接这一段音符的那条线**整条滑出画面外再回来。
+    # 依据：80564（Never Say Goodbye）的 moveY 出现 −12110 这种值，就是整线甩飞；
+    # 这比"小幅度摆动"更像表演，也让画面在段落交界处有明确的换气点。
+    _ph = plan_phrases(analysis, bpm)
+    sweeps = []
+    for _p in _ph:
+        if _p["index"] % 8 == 0 and _p["energy"] != "low" and _p["end"] - _p["start"] > 4.5:
+            sweeps.append((_p["start"], _p["start"] + 3.4, _p["index"] % 3))
+
+    def sweep_offset(t, idx):
+        for (s0, s1, ci) in sweeps:
+            if ci == idx and s0 <= t <= s1:
+                env = min(1.0, (t - s0) / 1.0) * min(1.0, (s1 - t) / 1.0)
+                side = -1.0 if idx == 0 else 1.0
+                return side * 900.0 * env
+        return 0.0
     # 三条线**共享同一个角度**（只差 ±1.5°），整体像一块转动的判定面。
     # 之前每条线各走各的正弦，三条线散成扇形，音符也被摊开——
     # 社区五线谱（VEZZELiX）的三条线基本是平行的，只是整块一起转。
@@ -357,10 +376,12 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
         # 纵向各自漂移，但相位要拉开（idx*2.1 弧度）：相位差太小时三条线会同时上下、
         # 在某些时刻重叠成一条。幅度压到 ±55，保证任何时刻两线间距 ≥ 180。
         ph = idx * 2.1
-        dys = [event(b / 2.0, (b + 1) / 2.0,
-                     base_y + 55 * math.sin(ph + (b - 1) * math.pi / 16),
-                     base_y + 55 * math.sin(ph + b * math.pi / 16))
-               for b in range(1, steps)]
+        dys = []
+        for b in range(1, steps):
+            t0b, t1b = b / 2.0 * 60.0 / bpm, (b + 1) / 2.0 * 60.0 / bpm
+            y0 = base_y + 55 * math.sin(ph + (b - 1) * math.pi / 16) + sweep_offset(t0b, idx)
+            y1 = base_y + 55 * math.sin(ph + b * math.pi / 16) + sweep_offset(t1b, idx)
+            dys.append(event(b / 2.0, (b + 1) / 2.0, y0, y1))
         line.movey(dys)
 
     stage = Stage(chart)
@@ -434,12 +455,22 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
             snap = float(round(item["beat"]))
             if accent_note and abs(item["beat"] - snap) <= 0.09:
                 place = snap
-            if accent_note and energy == "high":
-                carrier.flick(place, x)
-            elif gap >= 2.0 and energy != "high":
-                carrier.hold(place, place + min(1.25, gap - 0.5), x)
-            elif gap <= 0.5 and j % 4:
+            # 音符类型按社区配比排：tap 45~67% / drag 18~34% / hold 5~19% / flick 0~11%
+            # （六张社区谱实测；Phira 规范 type 1=Tap 2=Hold 3=Flick 4=Drag）。
+            # 我之前的配比是 flick 37%，几乎是社区的四倍——满屏红键，手感完全不对。
+            kind = NOTE_CYCLE[j % len(NOTE_CYCLE)]
+            if gap >= 1.5 and j % 5 == 0:
+                kind = "hold"           # 有空隙的地方补长条，把 hold 拉到 10% 左右
+            if accent_note and energy == "high" and idx % 2 == 0:
+                kind = "flick"          # 重音只在一半的高能句上出 flick（社区 0~11%）
+            if kind == "hold" and gap < 1.0:
+                kind = "drag"           # 太挤就退成 drag，免得 hold 长度忽长忽短
+            if kind == "hold":
+                carrier.hold(place, place + min(1.25, max(0.4, gap - 0.5)), x)
+            elif kind == "drag":
                 carrier.drag(place, None, x)
+            elif kind == "flick":
+                carrier.flick(place, x)
             else:
                 carrier.tap(place, x)
 
