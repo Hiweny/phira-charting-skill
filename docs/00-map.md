@@ -17,6 +17,7 @@
 | 让判定线"演起来" | [`03-workflow/03-judge-line-choreography.md`](03-workflow/03-judge-line-choreography.md) + [`04-reference/11-note-and-line-choreography.md`](04-reference/11-note-and-line-choreography.md) | 路线 B 里 `seek` + `shot` 看 |
 | **新一批高评分社区谱（5~108 线的对照）** | [`04-reference/34-new-community-batch.md`](04-reference/34-new-community-batch.md) | 抓取脚本、六张解剖表、spine 模式依据 |
 - [35 · 平行判定线不能同时接音符 / RPE 事件插值陷阱](04-reference/35-parallel-lines-and-visibility.md)
+- [36 · 逆推全过程（四阶段拆解 + 每层手法）](04-reference/36-reverse-engineering-walkthrough.md)
 | **社区谱师的演出技法（采音依据/连贯性/父线/禁手）** | [`04-reference/33-techniques-from-charters.md`](04-reference/33-techniques-from-charters.md) | 读第 3、4、5 条，直接对应 `perform.py` 与 `stage.py` |
 | **想看社区谱到底怎么"构图"（长线/镜像/负空间）** | [`04-reference/32-composition-language.md`](04-reference/32-composition-language.md) | `stage_probe.py` 拆社区谱 → `stage.corridor/funnel` |
 | **用判定线拼出闭合图形并整组旋转/呼吸** | [`04-reference/31-line-geometry.md`](04-reference/31-line-geometry.md) | `stage.py`（先跑 `tmp-ring` 那种最小例）→ 编辑器 Render 验证 |
