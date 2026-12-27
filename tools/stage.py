@@ -139,6 +139,13 @@ class Shape:
         self.last_beat = t1
         return self
 
+    def pulse(self, start, end, peak=225):
+        """在既有线上闪一下（复用重音时用，不新建线）。"""
+        for line in self.lines:
+            line.alpha([event(start, start + (end - start) * 0.25, 0, peak),
+                        event(start + (end - start) * 0.7, end, peak, 0)])
+        return self
+
     def end_poses(self):
         """算出"这一句结束那一刻"每条线的实际位姿 [(x, y, deg)]。
 
@@ -243,6 +250,29 @@ def _points(pairs, easing=1):
     return out
 
 
+MIRROR_SPECS = {
+    "gate": [(0.0, 0.0), (56.0, -110.0), (-56.0, 110.0)],
+    "chevron": [(-12.0, -60.0), (62.0, -180.0), (-118.0, 120.0)],
+    "cross": [(58.0, 0.0), (-58.0, 0.0), (86.0, 0.0)],
+    "arrow": [(-45.0, -70.0), (45.0, 70.0), (-86.0, 0.0)],
+}
+
+
+def mirror_poses(kind="gate", span=520, gap=110, center=(0, 20)):
+    """算出镜像家族的 6 条线位姿，但不建线。
+
+    复用同一组线做重音时（社区谱的常规做法），需要"只换位姿、不新建线"，
+    所以把位姿计算和建线拆开。
+    """
+    spec = MIRROR_SPECS.get(kind, MIRROR_SPECS["gate"])
+    poses = []
+    for i, (deg, dy) in enumerate(spec):
+        x = span + gap * i
+        for sign in (-1, 1):
+            poses.append((center[0] + sign * x, center[1] + dy, sign * deg))
+    return poses
+
+
 class Stage:
     """舞台：负责造线、造图形、以及"哪一句用哪个图形"的编排。"""
 
@@ -322,29 +352,10 @@ class Stage:
         """镜像成对图形：左右两侧完全对称，是社区谱的母语。
 
         反推依据：社区 86597 在 148s 的 6 条竖线就是 (±680,−475,±85°)、(±580,475,±85°)、(±480,475,±85°)
-        —— 三对镜像线。这里把常见姿态做成四种：
-
-            gate    两对水平线（像门框）
-            chevron 从两侧向中心下压的"人"字
-            cross   交叉成 X
-            arrow   向外张开的箭头
-
-        每种都是 3 对 = 6 条线，位姿天然左右对称；
-        互相之间可以 morph，因此接力过程中对称性不会丢。
+        —— 三对镜像线。姿态表见 `MIRROR_SPECS`，位姿计算在 `mirror_poses()` 里，
+        这样"复用同一组线换姿态"时不需要再建线。
         """
-        # 每种姿态都必须"斜+平"混着：全是水平线时画面会变成一片横杠（真机抽帧里出现过），
-        # 全是大角度时又会糊成一团交叉。每种 = 一对近水平 + 两对斜线。
-        specs = {
-            "gate": [(0.0, 0.0), (56.0, -110.0), (-56.0, 110.0)],
-            "chevron": [(-12.0, -60.0), (62.0, -180.0), (-118.0, 120.0)],
-            "cross": [(58.0, 0.0), (-58.0, 0.0), (86.0, 0.0)],
-            "arrow": [(-45.0, -70.0), (45.0, 70.0), (-86.0, 0.0)],
-        }
-        poses = []
-        for i, (deg, dy) in enumerate(specs.get(kind, specs["gate"])):
-            x = span + gap * i
-            for sign in (-1, 1):
-                poses.append((center[0] + sign * x, center[1] + dy, sign * deg))
+        poses = mirror_poses(kind, span=span, gap=gap, center=center)
         # 满长度（scale=1.0 = 4000 宽贴图 × 屏宽）：社区谱的线都是一整条贯穿画面，
         # 截成 560 单位的"线段"会让画面碎成一截一截，读者看不到"空间被切开"。
         shape = self._add(Shape(self, name, poses, center, texture_scale=1.0, thickness=1.0,

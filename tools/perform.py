@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from chart_builder import Chart, event  # noqa: E402
-from stage import Stage, Shape, seg_scale  # noqa: E402
+from stage import Stage, Shape, seg_scale, mirror_poses  # noqa: E402
 
 LANES = [-420, -300, -180, -60, 60, 180, 300, 420]
 WIDE = 460
@@ -310,14 +310,29 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
 
     twins = 0
     last_twin = -99.0
+    accent = None
     for phrase in phrases:
         idx, energy = phrase["index"], phrase["energy"]
         start, end = phrase["start"], phrase["end"]
         notes = phrase["notes"]
 
         # 每 accent_every 句给一次几何重音（镜像对闪一下），其余时间只有三条载线
-        if energy != "low" and idx % accent_every == 0:
-            shape, _ = show.show_phrase(dict(phrase, energy="high" if energy == "high" else "mid"))
+        # 重音复用**同一组 6 条线**（社区做法：24 条线演完整曲）。
+        # 之前每 4 句新建一套 7 条线，80 句下来就是几十条永远不再亮的死线。
+        if accent is None:
+            accent = stage.mirror("Accent", kind="cross", span=520, gap=110, center=(0, 20),
+                                  parent=True)
+            accent.appear(0.0, dur=0.2, peak=0)   # 先全灭，靠 pulse 点起来
+        if energy != "low":
+            # 每句都让重音组亮一下（弱脉冲 120），每 accent_every 句换姿态 + 强脉冲。
+            # 之前只有每 4 句才亮一次，8 秒窗口里可能一次都没有，画面只剩 3 条平行线。
+            strong = idx % accent_every == 0
+            if strong:
+                kind = ("gate", "chevron", "cross", "arrow")[(idx // accent_every) % 4]
+                accent.morph_to(mirror_poses(kind, span=520 - 40 * (idx % 3), center=(0, 20)),
+                                start, start + 2.0, easing=6)
+            accent.pulse(start, end, peak=225 if strong else 120)
+            shape = accent
         else:
             shape = None
 
@@ -341,15 +356,15 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
             x = max(-470.0, min(470.0, x))
             if j % 2:
                 x += 12                       # 轻微错位，避免整齐网格感
-            accent = bool(item.get("accent"))
+            accent_note = bool(item.get("accent"))
             gap = (notes[j + 1].get("raw_beat", notes[j + 1]["beat"]) - b) if j + 1 < len(notes) else 8
 
             # 重音和弦吸到正拍（raw onset 不会正好落在整数拍上）
             place = b
             snap = float(round(item["beat"]))
-            if accent and abs(item["beat"] - snap) <= 0.09:
+            if accent_note and abs(item["beat"] - snap) <= 0.09:
                 place = snap
-            if accent and energy == "high":
+            if accent_note and energy == "high":
                 carrier.flick(place, x)
             elif gap >= 2.0 and energy != "high":
                 carrier.hold(place, place + min(1.25, gap - 0.5), x)
@@ -365,12 +380,14 @@ def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
                     other.tap(b, xs)
 
             # 重音成"行"：同拍再补 1~2 个音符横向铺开（社区谱的行读法）
-            if accent and (energy == "high" or (energy == "mid" and j % 2 == 0)):
-                if (place - last_twin) * 60.0 / bpm >= 0.33:
+            if accent_note and (energy == "high" or (energy == "mid" and j % 2 == 0)):
+                if (place - last_twin) * 60.0 / bpm >= 0.40:
                     # 同拍在另外两条载线上补音：纵向一列三颗，读起来是"和弦"
-                    for k, side in enumerate((spine[1], spine[2])):
-                        side.tap(place, x + (-95 if k == 0 else 95))
-                        twins += 1
+                    # 只补一颗：同拍三颗会让 22% 的时间点变成"一坨"，
+                    # 社区谱同拍 ≥3 颗的比例只有 3%~11%。
+                    side = spine[2] if j % 2 else spine[1]
+                    side.tap(place, x + (-95 if j % 2 else 95))
+                    twins += 1
                     last_twin = place
 
     for line in chart.lines:
