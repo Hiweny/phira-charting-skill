@@ -237,3 +237,131 @@ def build(analysis, bpm, name, level, charter="雨檐", profile=None, planner_ph
     chart.phrase_plans = phrases
     chart.stats_extra = {"doubles": twins, "shapes": len(stage.shapes)}
     return chart
+
+# ---------------------------------------------------------------------------
+# spine 模式：少数几条线、持续旋转、音符在线上排成"行"
+#
+# 依据：新抓的六张高评分谱（rating 0.951~0.957）里，
+#   - VEZZELiX（348 票）只有 5 条线，4 条载音符，每条 160~207 个 rotate 事件
+#   - Wind Again 25 条线，主力线 810 个音符横跨 x −487~+487，45 个不同 x
+#   - Never Say Goodbye 103 条线但 97 条都载音符（宽面谱）
+# 共同点不是"线多"，而是**线少但一直在动**，音符在线上横向铺开成行。
+# 我们之前的做法是每句新建 7 条线，50 句就是 350 条，每条只动几次，
+# 画面碎、也不像人在打谱。spine 模式改成：3 条载线全程复用、持续慢转。
+# ---------------------------------------------------------------------------
+
+SPINE_LANES = [-480, -360, -240, -120, 0, 120, 240, 360, 480]
+
+
+def build_spine(analysis, bpm, name, level, charter="雨檐", accent_every=4):
+    from phrase_engine import plan_phrases
+
+    duration = analysis["duration_seconds"]
+    total = duration * bpm / 60.0
+    chart = Chart(bpm=bpm, song="song.mp3", name=name, charter=charter,
+                  level=level, difficulty=float(str(level).split()[-1]), duration=duration)
+    chart.meta["background"] = "bg.png"
+    chart.meta["illustration"] = "illustration.jpg"
+
+    # 三条载线：主线居中，上下各一条卫星线。全程复用，只写运动事件。
+    spine = []
+    for i, (dy, alpha) in enumerate(((0, 255), (-180, 190), (180, 190))):
+        line = chart.add_line(f"Spine{i}", group=0)
+        line.speed([event(0, 0.01, 8.2 + 0.3 * i, 8.2 + 0.3 * i)])
+        line.movey([event(0, 0.01, dy, dy)])
+        line.movex([event(0, 0.01, 0, 0)])
+        line.rotate([event(0, 0.01, 0, 0)])
+        line.alpha([event(0, 0.01, alpha, alpha)])
+        spine.append(line)
+
+    # 持续慢转：每 8 拍一个正弦弧（±3.2°/±2.2°），三条线错相位。
+    # 这比"每句换一个图形"更接近社区谱的呼吸感，事件量也小。
+    steps = int(total * 2)
+    for idx, line in enumerate(spine):
+        amp = (10.5, 7.5, 8.5)[idx]
+        phase = idx * 2.1
+        rots = [event(b / 2.0, (b + 1) / 2.0,
+                      amp * math.sin(phase + (b - 1) * math.pi / 8),
+                      amp * math.sin(phase + b * math.pi / 8))
+                for b in range(1, steps)]
+        line.rotate(rots)
+        # 纵向漂移：每条线在自己的基准 y 上下走 0~70，与旋转错开相位
+        dys = [event(b / 2.0, (b + 1) / 2.0,
+                     dy + 55 * math.sin(phase * 0.7 + (b - 1) * math.pi / 16),
+                     dy + 55 * math.sin(phase * 0.7 + b * math.pi / 16))
+               for b in range(1, steps)]
+        line.movey(dys)
+
+    stage = Stage(chart)
+    show = Show(chart, stage, {"flash_peak": 225})
+    show.total = total
+    phrases = plan_phrases(analysis, bpm)
+    low = [p for p in phrases if p["energy"] == "low"]
+    cap = int(len(phrases) * 0.45)
+    if len(low) > cap:
+        for p in sorted(low, key=lambda p: -len(p["notes"]))[: len(low) - cap]:
+            p["energy"] = "mid"
+            p["promoted"] = True
+
+    twins = 0
+    last_twin = -99.0
+    for phrase in phrases:
+        idx, energy = phrase["index"], phrase["energy"]
+        start, end = phrase["start"], phrase["end"]
+        notes = phrase["notes"]
+
+        # 每 accent_every 句给一次几何重音（镜像对闪一下），其余时间只有三条载线
+        if energy != "low" and idx % accent_every == 0:
+            shape, _ = show.show_phrase(dict(phrase, energy="high" if energy == "high" else "mid"))
+        else:
+            shape = None
+
+        if not notes:
+            continue
+        mirror = idx % 2 == 1
+        carrier = spine[0] if energy != "low" else spine[0]
+        if energy == "mid" and idx % 3 == 1:
+            carrier = spine[1]
+        elif energy == "high" and idx % 3 == 2:
+            carrier = spine[2]
+
+        for j, item in enumerate(notes):
+            b = item.get("raw_beat", item["beat"])
+            x = SPINE_LANES[(j * 3 + idx) % len(SPINE_LANES)] * (-1 if mirror else 1)
+            x += 18 if j % 2 else -18        # 不要每次都落在整格上，避免"网格感"
+            accent = bool(item.get("accent"))
+            gap = (notes[j + 1].get("raw_beat", notes[j + 1]["beat"]) - b) if j + 1 < len(notes) else 8
+
+            if accent and energy == "high":
+                carrier.flick(b, x)
+            elif gap >= 2.0 and energy != "high":
+                carrier.hold(b, b + min(1.25, gap - 0.5), x)
+            elif gap <= 0.5 and j % 4:
+                carrier.drag(b, None, x)
+            else:
+                carrier.tap(b, x)
+                # 每 3 个音符补一个跨线同拍音：这是社区谱"行"的读法，
+                # 也是让画面有横向宽度的关键（Wind Again 主力线横跨 ±487）。
+                if j % 3 == 1:
+                    other = spine[(idx + j) % 3]
+                    xs = 300 if x < 0 else -300
+                    other.tap(b, xs)
+
+            # 重音成"行"：同拍再补 1~2 个音符横向铺开（社区谱的行读法）
+            if accent and (energy == "high" or (energy == "mid" and j % 2 == 0)):
+                if (b - last_twin) * 60.0 / bpm >= 0.33:
+                    for off in ((-260,), (260,), (-420, 420))[(idx + j) % 3]:
+                        xx = off if abs(x) > 200 else -off
+                        carrier.tap(b, xx)
+                        twins += 1
+                    last_twin = b
+
+    for line in chart.lines:
+        for note in line.notes:
+            note["visibleTime"] = 999999
+            note["size"] = 1.0
+            note["alpha"] = 255
+            note["speed"] = 1
+    chart.phrase_plans = phrases
+    chart.stats_extra = {"doubles": twins, "shapes": len(stage.shapes), "mode": "spine"}
+    return chart
