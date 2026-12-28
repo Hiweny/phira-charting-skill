@@ -27,6 +27,7 @@
 - [43 · 28 张社区谱技法统计（假音符 75%、变速 39%、贴图 14%…）](04-reference/43-technique-inventory-28-charts.md)
 - [44 · 从空谱还原一段：插图过场的四步重做与四个坑](04-reference/44-rebuild-from-empty.md)
 - [45 · 还原第二段：44~50 秒的三竖线层叠（含逐线参数）](04-reference/45-rebuild-segment-45s.md)
+- [46 · 还原工具与配方（rebuild_segment.py + 四约束）](04-reference/46-rebuild-recipe-and-tool.md)
 | **社区谱师的演出技法（采音依据/连贯性/父线/禁手）** | [`04-reference/33-techniques-from-charters.md`](04-reference/33-techniques-from-charters.md) | 读第 3、4、5 条，直接对应 `perform.py` 与 `stage.py` |
 | **想看社区谱到底怎么"构图"（长线/镜像/负空间）** | [`04-reference/32-composition-language.md`](04-reference/32-composition-language.md) | `stage_probe.py` 拆社区谱 → `stage.corridor/funnel` |
 | **用判定线拼出闭合图形并整组旋转/呼吸** | [`04-reference/31-line-geometry.md`](04-reference/31-line-geometry.md) | `stage.py`（先跑 `tmp-ring` 那种最小例）→ 编辑器 Render 验证 |
